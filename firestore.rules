@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function authorized() {
+      return request.auth != null && exists(/databases/$(database)/documents/dmFieldMembers/$(request.auth.uid));
+    }
+    match /dmField/v1/records/{recordId} {
+      allow read: if authorized();
+      allow create, update: if authorized()
+        && request.resource.data.keys().hasOnly(['kind','id','deleted','data','updatedAt','by'])
+        && request.resource.data.kind in ['clients','visits','manual','directory']
+        && request.resource.data.id is string
+        && request.resource.data.deleted is bool
+        && ((request.resource.data.deleted == true && request.resource.data.data == null)
+          || (request.resource.data.deleted == false && request.resource.data.data is map))
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
