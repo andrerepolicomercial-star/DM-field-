@@ -1,1 +1,0 @@
-Atualize index.html, firebase-sync.js e sw.js juntos. Mantenha as regras do Firebase e os dados atuais. Importe o JSON privado pelo botão Restaurar vendedores no aparelho administrador. Confira o contador de vínculos e a confirmação da nuvem. Não publique o JSON no GitHub. Prévia de navegador com dados anonimizados e serviço Firebase simulado.
