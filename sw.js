@@ -1,4 +1,4 @@
-const CACHE = 'dm-field-novos-negocios-v20261208-v86-compact-filters-weekdays';
+const CACHE = 'dm-field-novos-negocios-v20261208-v85-filtros-estaveis';
 const ASSETS = ['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./favicon.svg','./favicon.ico','./favicon-32.png','./icon.svg','./firebase-config.js','./firebase-sync.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(path => new Request(path, {cache:'reload'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('dm-field-novos-negocios-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
