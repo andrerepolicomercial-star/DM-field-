@@ -1,85 +1,66 @@
-DM FIELD — NOVOS NEGÓCIOS | ANDRÉ REPOLI | V13
-Link único da equipe e acesso de consulta
+DM FIELD — NOVOS NEGÓCIOS | ANDRÉ REPOLI | V16
+Filtros vinculados + ficha comercial compacta
 ==============================================
 Destino único: https://github.com/andrerepolicomercial-star/DM-field-
-Não altere os sistemas da Karen ou Rota Dev.
+Não altere os sistemas da Karen ou do Rota Dev.
 
-INSTALAÇÃO — administrador
-1. Guarde um backup JSON privado como precaução. Não limpe os dados do navegador.
-2. No Firebase > Firestore > Regras, guarde uma cópia das regras atuais.
-   Substitua pelas regras de firestore.rules (também entregues em arquivo
-   separado de texto) e clique em Publicar. As regras anteriores foram
-   preservadas, com suporte adicional a convites viewer (consulta).
-   Não apague coleções, documentos, membros ou convites existentes.
-3. Extraia o ZIP e publique os arquivos do aplicativo no seu GitHub.
-   Não é necessário subir firestore.rules nem LEIA-ME.txt ao GitHub.
-   Para atualizar a V12, index.html, firebase-sync.js, coverage.js,
-   dm-light.css e sw.js foram alterados. Os demais ativos estão incluídos.
-4. Aguarde a publicação do GitHub Pages, então atualize a página.
-5. Em Minha rota > Integrações e localização, confira a sessão oficial
-   do Rota Dev. Conecte-a se necessário. A V12/V13 consulta a cada minuto
-   na aba aberta e ativa e a Karen a cada cinco minutos. Não guarda senha.
-   Este é o mecanismo existente de consulta, não um serviço em background.
-6. Em Nuvem e backup clique em "Gerar link da equipe" e "Copiar link".
-   O novo link contém #convite=...&perfil=viewer. Envie somente à equipe.
-   O link pode ser reutilizado; não precisa criar UID para cada aparelho.
-   Não envie o endereço normal sem o fragmento do convite.
-7. No celular abra o link completo no Chrome. Se tiver aberto o PWA
-   ou atalho sem o convite, em Nuvem e backup cole o link no campo
-   "Link de acesso da equipe" e clique em "Abrir acesso da equipe".
-   A autorização ocorre automaticamente se o convite estiver ativo.
+INSTALAÇÃO
+1. Guarde um backup JSON privado do DM Field e das regras atuais.
+2. Extraia o ZIP. Envie os arquivos do aplicativo para a raiz do repositório
+   DM-field-, substituindo os de mesmo nome e acrescentando dm-facets.js.
+   Não é necessário publicar este LEIA-ME nem firestore.rules no GitHub.
+   Não apague arquivos ou registros do Firebase.
+3. Use as mesmas regras do Firebase V14. Se já estão publicadas, não
+   precisa mexer. Se ainda utiliza regras anteriores, publique o conteúdo
+   de firestore.rules no Firestore > Regras.
+4. Depois de o GitHub Pages concluir a atualização, acesse:
+   https://andrerepolicomercial-star.github.io/DM-field-/
+   Recarregue a página. No computador, Ctrl+F5 se necessário.
+   O app foi desenvolvido para consulta pelo link normal, sem convite.
+5. A integração do Rota Dev usa a conta oficial conectada na aba do admin.
+   Enquanto a aba estiver aberta e ativa, consulta a cada minuto.
+   O painel Karen consulta em intervalos de cinco minutos.
+   Os demais aparelhos recebem os dados oficiais do Firebase.
+   Não é um serviço de servidor que roda com todos os aparelhos fechados.
 
-PERMISSÕES
-- Administrador: importação de JSON, configuração, sincronização oficial,
-  edição de registros e gerenciamento de convites.
-- Novo convite viewer: consulta da carteira de 400 cadastros, dashboard,
-  relatórios, histórico sincronizado, filtros, localização e cobertura.
-  Nenhuma alteração nos registros ou importação de JSON.
-- Operadores antigos continuam com as permissões anteriores (registro de
-  visitas, sem manutenção administrativa). Se for necessário revogar
-  algum convite antigo, ajuste active=false no Firebase somente após
-  conferir quem o utiliza. Não compartilhamos dados com visitantes
-  anônimos sem um convite válido, pois são dados comerciais.
-- Nunca inclua a senha oficial, backups privados ou tokens de acesso
-  no GitHub. O link é uma autorização de consulta, compartilhe apenas
-  com a equipe. Não confunda convite com acesso de administrador.
+NOVIDADES
+- Três filtros configuráveis e compactos lado a lado: dia de pedido,
+  status de visita e vendedor por padrão. A lista começa sem restrições.
+- Cada filtro abre a seleção de categoria, busca e múltiplas opções.
+  Há contagens cruzadas: várias opções de um filtro (ou) e combinação
+  dos três filtros (e). É possível trocar a categoria de cada filtro.
+- Status de visita integra Candies, Spirits e ARTD, com cobertura,
+  sem cobertura ou sem dados. Cruze todas ou qualquer categoria de
+  cobertura, sem confundir compra registrada com variável qualificada.
+- Dias de atendimento e de pedido são categorias separadas; são
+  disponibilizados os dias encontrados na base, inclusive sábado/domingo.
+- Também há rota do vendedor, semana, canal, segmentação, bairro,
+  cidade, frequência, objetivo, período e atendimento local.
+- A ordenação está dentro do painel de filtro. Planejamento, data,
+  calendário e relatório permanecem num menu separado, recolhível.
+- A ficha abre com Status comercial e Informações comerciais. Os 35
+  campos da base são apresentados com rótulos à esquerda e dados à
+  direita. Campos desconhecidos são exibidos como —.
+- WhatsApp do vendedor, mapa, histórico, registro e edição de visita,
+  Carteiras, Dashboard, Relatórios e Nuvem/backup preservados.
+- Não foi embutido um novo snapshot de visitação nem arquivo JSON
+  privado. O aplicativo utiliza os registros e integrações existentes.
 
-DASHBOARD
-- Indicadores principais: total de cadastros, visitados e pendentes Rota Dev,
-  Candies (Perfetti TT), Spiritz (Campari/Dreher/Aperol) e ARTD KO no Big Bets.
-- Comercial: cruzamento do PV em todas as rotas da Karen. Consolidação sem
-  duplicar PVs; comparação preserva cadastros de cada carteira.
-- Big Bets por marca: cobertos, sem cobertura registrada na fonte, sem dados.
-- Detalhes recolhíveis: demais coberturas e metas de volume por PV, quando
-  disponibilizadas pela fonte. KS TT respeita a elegibilidade da Karen
-  por segmento. Metas com dados divergentes de rotas não são presumidas.
-- Variável qualificada: totais do Rota Dev quando a pesquisa e a variável
-  oficiais fornecem informação para aquela carteira, não atribuídos a
-  vendedores sem evidência. Não confundir com cobertura Big Bets.
-- Atividades DM Field: histórico local, gráfico, motivos, mix e preços em
-  painel recolhível. Edição de visita e relatórios anteriores preservados.
-- Filtro mensal das fontes; filtros de datas locais separados; WhatsApp
-  do Dashboard agora usa os indicadores oficiais/comerciais.
-
-Referência inicial do painel consultado em 27/12/2026 com o backup completo:
-400 cadastros, 394 PVs distintos, 380 PVs encontrados no Big Bets.
-No consolidado: 150 Perfetti, 133 Spiritz (união de marcas), 68 ARTD.
-Rota Dev: 362 cadastros visitados e 38 pendentes, incluindo os seis PVs
-compartilhados confirmados pela outra carteira.
-André: 184 visitados, 16 pendentes, 75 Perfetti, 50 Spiritz, 40 ARTD.
-João Victor: 178 visitados, 22 pendentes, 78 Perfetti, 84 Spiritz, 30 ARTD.
-Os seis compartilhados explicam por que a soma de cada carteira pode
-diferir do consolidado de PVs únicos. 14 PVs sem dado comercial não são
-tratados como sem cobertura.
+PERMISSÕES (inalteradas em relação à V14/V15)
+- Administrador existente: edição, importação JSON e manutenção.
+- Demais dispositivos: consulta, sem privilégio administrativo.
+- O link normal oferece leitura pública dos registros clientes/visitas
+  permitidos nas regras V14. Quem encontrar o endereço poderá consultá-los,
+  mesmo fora da equipe. Não compartilhe credenciais e backups privados.
+- A proteção administrativa continua vinculada ao UID autorizado.
 
 VALIDAÇÃO
-Sintaxe JS e IDs do HTML conferidos. Testes simulados com os 400
-cadastros, duas listas oficiais e dados reais de referência da Karen:
-dashboard viewer e acesso de consulta, importação bloqueada para viewer,
-link reutilizado e preservado ao recarregar, passagem de 184/16 para
-185/15, intervalo de 1 minuto e atualização das coberturas.
-A V12 foi confirmada em produção pelo usuário no PC: 185 / 15.
-A V13 ainda precisa das novas regras publicadas, instalação e teste real
-no celular. Não foi aplicado nem testado em emulador o arquivo de regras;
-não há Firebase CLI local. Nenhuma alteração foi feita no portal Rota Dev
-ou no painel da Karen. GitHub exige publicação manual.
+Testes em JavaScript/VM dos 400 cadastros: 200 por carteira, multisseleção,
+contagens cruzadas, combinações de status e compras, sem dados, KPI,
+abertura de ficha em consulta, 35 campos, edição administrativa,
+sincronização oficial 184/16 -> 185/15, recarga da aba, painel Karen,
+indicadores e atualização simulada, acesso sem convite e JSON bloqueado
+para leitores, administração preservada, IDs HTML e sintaxe.
+Sem alteração de regras, outras fontes, registros ou credenciais.
+A publicação e teste real no celular dependem do proprietário.
+Não houve teste visual em navegador local (binário indisponível).
