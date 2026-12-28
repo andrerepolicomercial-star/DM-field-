@@ -8,11 +8,35 @@ function period(label){const m=String(label??'').normalize('NFD').replace(/[\u03
 function project(payload,codes){
  const month=period(payload?.MES_LABEL),group=payload?.COV_GRUPO?.NOVOS_NEG;
  if(!month||payload?.FONTES?.venda!==true||!Array.isArray(group)||!KEYS.every(k=>group.includes(k))||!payload.CLIENT_ROSTER||!payload.COBERTOS||!Object.keys(payload.CLIENT_ROSTER).length)throw Error('Painel sem dados comerciais válidos');
- const wanted=new Set(codes.map(PV).filter(Boolean)),flags=new Map();
- for(const [route,rows] of Object.entries(payload.CLIENT_ROSTER)){if(!Array.isArray(rows))throw Error('Cadastro inválido');const coverage=KEYS.map(k=>{const r=payload.COBERTOS[route]?.[k];if(r!==undefined&&!Array.isArray(r))throw Error('Cobertura inválida');return new Set((r||[]).map(PV))});
-  for(const row of rows){const id=PV(row?.[0]);if(!wanted.has(id))continue;const prior=flags.get(id)||[false,false,false,false,false];flags.set(id,prior.map((v,i)=>v||coverage[i].has(id)));}
+ const covKeys=[...new Set([...KEYS,...(Array.isArray(payload.COV_GRUPO.ICS_GC)?payload.COV_GRUPO.ICS_GC:[])])].filter(k=>typeof k==='string');
+ const volumeKeys=Array.isArray(payload.COV_GRUPO.VOLUME)?payload.COV_GRUPO.VOLUME.filter(k=>typeof k==='string'):[];
+ const wanted=new Set(codes.map(PV).filter(Boolean)),flags=new Map(),allCoverage=new Map(),volume=new Map();
+ const ksSegments=new Set(['LANCHONETE','RESTAURANTE','BOTECO','PADARIAS']);
+ for(const [route,rows] of Object.entries(payload.CLIENT_ROSTER)){
+  if(!Array.isArray(rows))throw Error('Cadastro inválido');
+  const cov=covKeys.map(k=>{const r=payload.COBERTOS[route]?.[k];if(r!==undefined&&!Array.isArray(r))throw Error('Cobertura inválida');return new Set((r||[]).map(PV))});
+  for(const row of rows){
+   const id=PV(row?.[0]);if(!wanted.has(id))continue;
+   const prior=allCoverage.get(id)||{};const next={...prior};
+   covKeys.forEach((k,i)=>{const eligible=k!=='KS TT'||ksSegments.has(String(payload.SEGS?.[row[2]]||'').toUpperCase());const v=eligible?cov[i].has(id):null;next[k]=prior[k]===true||v===true?true:prior[k]===false||v===false?false:null;});
+   allCoverage.set(id,next);flags.set(id,KEYS.map(k=>next[k]===true));
+   const raw=payload.VOLUME_CLIENTE?.[route]?.[id],prev=volume.get(id)||{},curr={...prev};
+   volumeKeys.forEach((k,i)=>{const v=raw?.[i];if(!Array.isArray(v)||v.length<4||v.slice(0,4).some(n=>typeof n!=='number'||!Number.isFinite(n))||![0,1,2].includes(v[3]))return;const priorVol=curr[k];if(priorVol==='ambiguous')return;if(priorVol&&JSON.stringify(priorVol)!==JSON.stringify(v.slice(0,4)))curr[k]='ambiguous';else curr[k]=v.slice(0,4);});
+   volume.set(id,curr);
+  }
  }
- return {month,flags};
+ return {month,flags,allCoverage,volume,coverageKeys:covKeys,volumeKeys};
+}
+function summarizeClients(clients,getPurchase,getOfficial,getOrigin){
+ const unique=new Map();for(const c of clients){const id=PV(c.pv);if(id&&!unique.has(id))unique.set(id,c);}
+ const commercial=[...unique.values()].map(c=>getPurchase(c)).filter(x=>Array.isArray(x)&&x.length===KEYS.length);
+ const known=commercial.length,visit=clients.map(c=>getOfficial(c)),officialKnown=visit.filter(v=>v==='done'||v==='pending').length;
+ return {total:clients.length,unique:unique.size,known,missing:unique.size-known,
+  candies:commercial.filter(x=>categories(x).candies).length,spirits:commercial.filter(x=>categories(x).spirits).length,artd:commercial.filter(x=>categories(x).artd).length,
+  brands:KEYS.map((name,i)=>({name,covered:commercial.filter(x=>x[i]===true).length,eligible:known})),
+  allThree:commercial.filter(x=>{const y=categories(x);return y.candies&&y.spirits&&y.artd}).length,
+  official:visit.filter(v=>v==='done').length,officialPending:visit.filter(v=>v==='pending').length,officialKnown,officialUnknown:clients.length-officialKnown,
+  shared:clients.filter(c=>{const source=getOrigin(c);return source&&source.owner!==c.owner}).length};
 }
 function validateSnapshot(v){
  if(v?.format!=='dm-rota-dev-v1'||!OWNERS.includes(v.owner)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(v.period)||!/^\d{4}-\d{2}-\d{2}$/.test(v.captured)||!Array.isArray(v.roster)||!Array.isArray(v.pending))throw Error('Arquivo de visitação inválido');
@@ -20,10 +44,11 @@ function validateSnapshot(v){
  if(roster.has('')||pending.has('')||roster.size<1||roster.size>200||roster.size!==v.roster.length||pending.size!==v.pending.length||![...pending].every(p=>roster.has(p))||v.official?.visits!==roster.size-pending.size||v.official?.total!==roster.size)throw Error('Base oficial ou total de visitas divergente');
  const purchaseFlags=new Map();
  if(v.purchaseFlags!==undefined){if(typeof v.purchaseFlags!=='object'||Array.isArray(v.purchaseFlags)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(v.purchaseMonth)||!/^[0-9TZ:+.\-]{10,40}$/.test(v.purchaseUpdated))throw Error('Indicadores comerciais inválidos');for(const [id,flags] of Object.entries(v.purchaseFlags)){if(!roster.has(PV(id))||!Array.isArray(flags)||flags.length!==5||flags.some(x=>typeof x!=='boolean'))throw Error('Indicador comercial inválido');purchaseFlags.set(PV(id),flags)}}
- return {owner:v.owner,month:v.period,date:v.captured,roster,pending,purchaseFlags,purchaseMonth:v.purchaseMonth,purchaseUpdated:v.purchaseUpdated};
+ const variable={};for(const k of ['candies','spirits','artd']){const n=v.official?.[k];if(Number.isInteger(n)&&n>=0&&n<=roster.size)variable[k]=n;}
+ return {owner:v.owner,month:v.period,date:v.captured,roster,pending,variable,purchaseFlags,purchaseMonth:v.purchaseMonth,purchaseUpdated:v.purchaseUpdated};
 }
 function categories(flags){return flags?{candies:flags[0],spirits:flags.slice(1,4).some(Boolean),artd:flags[4]}:null}
-if(typeof module==='object'&&module.exports){module.exports={PV,period,project,validateSnapshot,categories};return}
+if(typeof module==='object'&&module.exports){module.exports={PV,period,project,validateSnapshot,categories,summarizeClients};return}
 const W=root,D=W.document,el=id=>D.getElementById(id),authorized=()=>['admin','operator'].includes(W.dmRole),admin=()=>W.dmRole==='admin',validClient=c=>OWNERS.includes(c?.owner),storageKey='dm-field-official-rota-v2';
 let clientSignature='',data=null,snapshots=new Map(),rawSnapshots={},request=null,lastAttempt=0,stale=false,message='Entre no DM Field para consultar os indicadores.',storageMessage='',restored=false;
 const base='https://karenoliveiragyn2-stack.github.io/desempenho/',paths=['frontend/data/','data/'];
@@ -62,7 +87,7 @@ function sourceSnapshot(c,m){
  const inOther=currentClients().find(x=>x.owner!==c.owner&&PV(x.pv)===id);
  if(inOther){const shared=snapshots.get(snapshotKey(inOther.owner,m));if(shared?.roster.has(id))return shared}return null;
 }
-function purchase(c,m){if(!authorized()||!validClient(c))return null;const id=PV(c.pv);if(data?.month===m&&data.flags.has(id))return data.flags.get(id);for(const s of snapshots.values())if(s.purchaseMonth===m&&s.purchaseFlags.has(id))return s.purchaseFlags.get(id);return null}
+function purchase(c,m){if(!authorized()||!validClient(c))return null;const id=PV(c.pv);if(data?.month===m)return data.flags.get(id)||null;for(const s of snapshots.values())if(s.purchaseMonth===m&&s.purchaseFlags.has(id))return s.purchaseFlags.get(id);return null}
 function official(c,m){const s=sourceSnapshot(c,m);return s?s.pending.has(PV(c.pv))?'pending':'done':null}
 function officialOrigin(c,m){const s=sourceSnapshot(c,m);return s?(s.owner===c.owner?'Rota Dev':'PV compartilhado · '+s.owner):null}
 
@@ -71,10 +96,22 @@ function badgeHtml(c,m,compact=false){if(!authorized()||!validClient(c))return '
  return '<div class="dmCovBlock"><div class="dmCovChips">'+badge('Candies',cat?.candies,compact)+badge('Spiritz',cat?.spirits,compact)+badge('ARTD',cat?.artd,compact)+'</div>'+(compact?'':(brands?'<small>Indicadores Spiritz: '+brands+'</small>':'')+(cat?.candies&&cat?.spirits&&cat?.artd?'<small class="dmCovLead">Compra nas três categorias — conferir qualificação da variável.</small>':'')+(v?'<small class="dmCovVisit '+(v==='done'?'yes':'no')+'">'+officialOrigin(c,m)+': '+(v==='done'?'visitado':'pendente')+' · '+s.date+'</small>':'')+(raw&&data?.month!==m?'<small>Indicador no arquivo de referência.</small>':'')+(stale&&raw&&data?.month===m?'<small>Última consulta disponível; atualização falhou.</small>':'') )+'</div>'}
 function matches(c,m){const f=el('dmCoverageFilter')?.value||'all';if(!authorized()||f==='all')return true;if(!validClient(c))return false;const v=official(c,m),x=categories(purchase(c,m));if(f==='rotaPending')return v==='pending';if(f==='rotaDone')return v==='done';if(f==='rotaUnknown')return v===null;if(f==='unknown')return !x;if(!x)return false;return f==='candies'?!x.candies:f==='spirits'?!x.spirits:f==='artd'?!x.artd:f==='allBuy'?x.candies&&x.spirits&&x.artd:true}
 async function json(url,signal){const r=await fetch(url,{cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer',signal});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
-async function refresh(force=false){const sig=currentCodes().slice().sort().join(';');if(sig!==clientSignature){clientSignature=sig;force=true;}if(!authorized()||!sig||request||(!force&&Date.now()-lastAttempt<900000))return;const controller=new AbortController();request=controller;lastAttempt=Date.now();message='Consultando painel comercial…';report();const timer=setTimeout(()=>controller.abort(),18000);try{let next=null;for(const p of paths){try{next=project(await json(base+p+'payload.json',controller.signal),currentCodes());break}catch(e){if(controller.signal.aborted)throw e}}if(!next)throw Error('Painel não disponível');if(!authorized())return;data=next;stale=false;message='Compras no painel '+next.month+' · '+next.flags.size+' PVs encontrados · '+new Date().toLocaleString('pt-BR')+'. Não comprova cobertura qualificada.';}catch(e){if(authorized()){stale=!!data;message=data?'Falha na atualização. Última consulta de '+data.month+'.':'Painel indisponível. Nenhum indicador presumido.'}}finally{clearTimeout(timer);if(request===controller)request=null;rerender()}}
+async function refresh(force=false){const sig=currentCodes().slice().sort().join(';');if(sig!==clientSignature){clientSignature=sig;force=true;}if(!authorized()||!sig||request||(!force&&Date.now()-lastAttempt<900000))return;const controller=new AbortController();request=controller;lastAttempt=Date.now();message='Consultando painel comercial…';report();const timer=setTimeout(()=>controller.abort(),18000);try{let next=null;for(const p of paths){try{next=project(await json(base+p+'payload.json',controller.signal),currentCodes());break}catch(e){if(controller.signal.aborted)throw e}}if(!next)throw Error('Painel não disponível');if(!authorized())return;data={...next,updatedAt:new Date().toISOString()};stale=false;message='Compras no painel '+next.month+' · '+next.flags.size+' PVs encontrados · '+new Date().toLocaleString('pt-BR')+'. Não comprova cobertura qualificada.';}catch(e){if(authorized()){stale=!!data;message=data?'Falha na atualização. Última consulta de '+data.month+'.':'Painel indisponível. Nenhum indicador presumido.'}}finally{clearTimeout(timer);if(request===controller)request=null;rerender()}}
 function reset(){if(el('dmCoverageFilter'))el('dmCoverageFilter').value='all'}
 function authChanged(){if(!authorized()){if(request)request.abort();data=null;snapshots.clear();rawSnapshots={};restored=false;storageMessage='';stale=false;lastAttempt=0;message='Entre no DM Field para consultar os indicadores.';reset();rerender();return}if(restore())rerender();if(admin()&&W.dmCloud?.canRestoreSellerDirectory?.()){try{W.dmSaveOfficialSnapshots?.(Object.values(rawSnapshots))}catch{}}report();refresh()}
-W.dmCoverage={badgeHtml,matches,reset,refresh,officialStatus:official,officialOrigin,hasSnapshot,importOfficial:accept,importBundle,exportOfficial:()=>admin()?Object.values(rawSnapshots):[],purchase,summary(owner,m){const c=currentClients().filter(c=>owner==='all'||c.owner===owner),known=c.filter(x=>purchase(x,m));return{total:c.length,known:known.length,candies:known.filter(x=>categories(purchase(x,m)).candies).length,spirits:known.filter(x=>categories(purchase(x,m)).spirits).length,artd:known.filter(x=>categories(purchase(x,m)).artd).length,official:c.filter(x=>official(x,m)==='done').length,officialKnown:c.filter(x=>official(x,m)!==null).length,shared:c.filter(x=>{const s=sourceSnapshot(x,m);return s&&s.owner!==x.owner}).length}}};
+function dashboardSummary(owner,m,subset){
+ const full=currentClients().filter(c=>owner==='all'||c.owner===owner),c=Array.isArray(subset)?subset.filter(x=>validClient(x)&&(owner==='all'||x.owner===owner)):full;
+ const x=summarizeClients(c,t=>purchase(t,m),t=>official(t,m),t=>sourceSnapshot(t,m)),ids=[...new Set(c.map(t=>PV(t.pv)).filter(Boolean))];
+ const live=data?.month===m,refDates=[...snapshots.values()].filter(t=>t.purchaseMonth===m&&t.purchaseFlags.size).map(t=>t.purchaseUpdated).filter(Boolean).sort();
+ const dates=[...new Set(c.map(t=>sourceSnapshot(t,m)?.date).filter(Boolean))].sort();
+ const filtered=c.length!==full.length,vars=[];
+ if(!filtered)for(const o of OWNERS){if(owner!=='all'&&owner!==o)continue;const sn=snapshots.get(snapshotKey(o,m));if(sn&&Object.keys(sn.variable).length)vars.push({owner:o,base:sn.roster.size,date:sn.date,...sn.variable});}
+ const extras=live?data.coverageKeys.filter(k=>!KEYS.includes(k)).map(name=>{let eligible=0,covered=0,ineligible=0;for(const id of ids){const v=data.allCoverage.get(id)?.[name];if(v===true||v===false){eligible++;if(v)covered++;}else if(v===null)ineligible++;}return{name,eligible,covered,ineligible,unknown:ids.length-eligible-ineligible}}):[];
+ const volume=live?data.volumeKeys.map(name=>{let known=0,met=0,pace=0,behind=0,ambiguous=0;for(const id of ids){const v=data.volume.get(id)?.[name];if(v==='ambiguous'){ambiguous++;continue;}if(Array.isArray(v)){known++;if(v[3]===2)met++;else if(v[3]===1)pace++;else behind++;}}return{name,known,met,pace,behind,ambiguous,unknown:ids.length-known-ambiguous};}):[];
+ return {...x,month:m,commercialSource:live?(stale?'stale':'live'):x.known?'snapshot':'none',commercialAt:live?data.updatedAt:refDates.at(-1)||null,officialDates:dates,variables:vars,filtered,extras,volume};
+}
+W.dmCoverage={badgeHtml,matches,reset,refresh,officialStatus:official,officialOrigin,hasSnapshot,importOfficial:accept,importBundle,exportOfficial:()=>admin()?Object.values(rawSnapshots):[],purchase,summary:dashboardSummary};
+
 if(el('dmCoveragePanel')){el('dmCoverageRefresh').onclick=()=>{refresh(true);W.dmRotaOfficial?.sync?.()};el('dmCoverageFilter').onchange=()=>{W.renderRoute?.()};el('dmCoverageFile').onchange=async e=>{const f=e.target.files?.[0];if(!f||!admin())return;try{importBundle(JSON.parse(await f.text()));el('routeStatus').value='pending';reset();W.renderRoute?.()}catch(err){storageMessage='Importação recusada: '+String(err.message);report()}finally{e.target.value=''}};el('dmCoverageClear').onclick=()=>{if(!admin()||!confirm('Remover as listas oficiais salvas neste dispositivo? Os registros de visita permanecem.'))return;try{localStorage.removeItem(storageKey)}catch{}rawSnapshots={};snapshots.clear();storageMessage='Listas removidas.';reset();restore();rerender()}}
 W.addEventListener('dm-cloud-status',authChanged);D.addEventListener('visibilitychange',()=>{if(!D.hidden)refresh()});setInterval(()=>{if(!D.hidden)refresh()},900000);if(authorized())authChanged();else report();
 })(typeof window==='undefined'?globalThis:window);
