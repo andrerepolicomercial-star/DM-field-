@@ -1,0 +1,27 @@
+name: DM Field - sincronizacao oficial
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '2-57/5 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: dm-field-rota-cloud-sync
+  cancel-in-progress: false
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validar processamento sem dados reais
+        run: node --test .github/scripts/test-sync.cjs
+      - name: Consultar Rota Dev e Big Bets e atualizar Firebase
+        env:
+          ROTA_EMAIL: ${{ secrets.ROTA_EMAIL }}
+          ROTA_PASSWORD: ${{ secrets.ROTA_PASSWORD }}
+          ROTA_EMAIL_2: ${{ secrets.ROTA_EMAIL_2 }}
+          ROTA_PASSWORD_2: ${{ secrets.ROTA_PASSWORD_2 }}
+          DM_SYNC_EMAIL: ${{ secrets.DM_SYNC_EMAIL }}
+          DM_SYNC_PASSWORD: ${{ secrets.DM_SYNC_PASSWORD }}
+        run: node .github/scripts/sync-rota.cjs

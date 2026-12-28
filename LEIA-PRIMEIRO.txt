@@ -1,0 +1,61 @@
+DM FIELD — CORREÇÃO SELETIVA DA SINCRONIZAÇÃO, SEM REINSTALAR O APLICATIVO
+======================================================================
+Este pacote é uma correção de código testada localmente com dados sintéticos.
+Não contém clientes, vendas reais, observações, senhas nem tokens.
+Não apaga nem substitui a base de clientes ou a coleção de visitas.
+O teste em produção ainda depende de acesso autorizado ao GitHub e Firebase.
+
+INSTALAÇÃO (repositório existente DM-field-, branch main)
+-------------------------------------------------------
+NÃO arraste todas as pastas/arquivos para a raiz nem publique como um novo site.
+Crie os arquivos abaixo com o caminho COMPLETO usando Code > Add file >
+Create new file; o GitHub cria os diretórios .github automaticamente.
+1. .github/scripts/sync-rota.cjs  <- conteúdo de sync-rota.cjs
+2. .github/scripts/test-sync.cjs  <- conteúdo de test-sync.cjs
+3. .github/workflows/sincronizar-rota.yml <- conteúdo de sincronizar-rota.yml
+4. Substitua SOMENTE coverage.js e sw.js na raiz.
+   Mantenha index.html, firebase-config.js, rota-official.js e todos os demais.
+
+A automação consulta Rota Dev via RPC somente de leitura e Big Bets via
+versão do arquivo publicada pela Karen, a cada cinco minutos (a agenda
+GitHub pode atrasar). Se Rota Dev não responder, a atualização comercial
+utiliza a carteira oficial anterior quando existir. Se Karen não responder,
+preserva os indicadores anteriores. Não muda o carimbo do Rota Dev com
+uma consulta comercial. Não inventa PVs nem completa visitas por contagem.
+
+CONFIGURAÇÃO RESTRITA
+---------------------
+O projeto Firebase existente precisa ter regras V19 devidamente publicadas,
+com uma conta específica autorizada com role=sync. Esse perfil não é admin.
+Confirme as regras em vigor antes de publicar; preserve todas as regras
+existentes de clientes e visitas.
+Acesse o arquivo CONFIGURAR-SINCRONIZACAO.txt que já está no repositório.
+Cadastre os quatro GitHub Actions Secrets (ROTA_EMAIL, ROTA_PASSWORD,
+DM_SYNC_EMAIL, DM_SYNC_PASSWORD); opcionalmente a segunda conta oficial
+se a primeira não tiver autorização para consultar as duas carteiras.
+Nunca publique credenciais ou dados cadastrais no GitHub.
+Use exclusivamente contas autorizadas pela empresa.
+
+VALIDAÇÃO ANTES DE CONSIDERAR CONCLUÍDO
+--------------------------------------
+1. Actions > DM Field - sincronizacao oficial > Run workflow.
+2. Confirmar a execução dos testes, e sincronização Rota Dev 2/2 e Big Bets 2/2.
+3. Abrir o DM Field em um dispositivo sem histórico local: cotejar as
+   contagens pelo PV e pelo período com a fonte oficial atual.
+4. Big Bets mostra a data de publicação da fonte e não o horário em que
+   a página foi consultada. Se a Karen não publicar novos dados, não
+   há como inventar vendas; a última versão continua identificada.
+5. Recuperar os vendedores usando o JSON original (privado), no
+   dispositivo administrador, em Nuvem e backup > Restaurar cadastro
+   comercial (JSON); confirmar 400 vínculos e verificar histórico.
+   Não importar o JSON cadastral como backup geral. Não o publicar no GitHub.
+6. Confirme as 200 entradas por carteira (394 PVs distintos).
+   Se a carteira oficial vier incompleta, a rotina não substitui a
+   última lista por uma lista parcial.
+
+TESTES LOCAIS
+-------------
+3 testes automatizados aprovados: integração das duas carteiras;
+preservação dos registros em falha parcial e falta de autorização;
+preferência pela versão comercial verificada mais recente no aplicativo.
+Os testes utilizam dados sintéticos e nunca escrevem no Rota Dev ou Firebase.
