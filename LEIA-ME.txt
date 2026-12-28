@@ -1,36 +1,48 @@
-DM FIELD — NOVOS NEGÓCIOS | ANDRÉ REPOLI | V12
-Sincronização automática Rota Dev e Big Bets
+DM FIELD — NOVOS NEGÓCIOS | ANDRÉ REPOLI | V13
+Link único da equipe e acesso de consulta
 ==============================================
 Destino único: https://github.com/andrerepolicomercial-star/DM-field-
 Não altere os sistemas da Karen ou Rota Dev.
 
-INSTALAÇÃO
-1. Faça backup JSON privado no DM Field (administrador), como precaução.
-2. Extraia o ZIP e publique os arquivos de aplicativo na raiz do seu
-   repositório próprio. Não exclua arquivos complementares existentes.
-   Para atualizar V11, os arquivos alterados são index.html,
-   coverage.js, rota-official.js e sw.js; o pacote também inclui todos os demais ativos.
-   LEIA-ME.txt é apenas instrução.
-3. Aguarde a publicação e atualize com Ctrl+F5. Não limpe dados do navegador.
-4. Abra Dashboard. As listas oficiais importadas na V10 e o histórico
-   permanecem no armazenamento e no Firebase existente; não é necessário
-   importar novamente se já sincronizados. Não envie JSON privado ao GitHub.
-5. Em Minha rota > Integrações e localização, conecte a conta oficial
-   autorizada do Rota Dev. Marque a autorização e, somente em aparelho
-   pessoal, a opção "Manter sessão oficial nesta aba". A senha nunca
-   é guardada. Com essa opção, tokens de sessão ficam no sessionStorage
-   desta aba para permitir renovação e recarga; não vão ao Firebase,
-   GitHub ou backup. Desconectar remove esses tokens. Ao fechar a aba,
-   a sessão pode precisar ser refeita. Não há sincronização em servidor
-   com a aba fechada.
-6. Rota Dev: consulta a cada minuto com a aba aberta e ativa, ao
-   retornar à aba e ao recuperar a conexão. Karen: a cada cinco minutos
-   com a aba viva. O horário e o resultado do Rota Dev ficam visíveis
-   na rota; se houver falha, os últimos dados são mantidos.
-7. Em Dashboard, Atualizar dados força consulta imediata (exige sessão
-   oficial ativa para visitas). A lista válida por PV é atualizada
-   mesmo se o agregado da variável atrasar; variável qualificada só
-   aparece quando seus totais são compatíveis.
+INSTALAÇÃO — administrador
+1. Guarde um backup JSON privado como precaução. Não limpe os dados do navegador.
+2. No Firebase > Firestore > Regras, guarde uma cópia das regras atuais.
+   Substitua pelas regras de firestore.rules (também entregues em arquivo
+   separado de texto) e clique em Publicar. As regras anteriores foram
+   preservadas, com suporte adicional a convites viewer (consulta).
+   Não apague coleções, documentos, membros ou convites existentes.
+3. Extraia o ZIP e publique os arquivos do aplicativo no seu GitHub.
+   Não é necessário subir firestore.rules nem LEIA-ME.txt ao GitHub.
+   Para atualizar a V12, index.html, firebase-sync.js, coverage.js,
+   dm-light.css e sw.js foram alterados. Os demais ativos estão incluídos.
+4. Aguarde a publicação do GitHub Pages, então atualize a página.
+5. Em Minha rota > Integrações e localização, confira a sessão oficial
+   do Rota Dev. Conecte-a se necessário. A V12/V13 consulta a cada minuto
+   na aba aberta e ativa e a Karen a cada cinco minutos. Não guarda senha.
+   Este é o mecanismo existente de consulta, não um serviço em background.
+6. Em Nuvem e backup clique em "Gerar link da equipe" e "Copiar link".
+   O novo link contém #convite=...&perfil=viewer. Envie somente à equipe.
+   O link pode ser reutilizado; não precisa criar UID para cada aparelho.
+   Não envie o endereço normal sem o fragmento do convite.
+7. No celular abra o link completo no Chrome. Se tiver aberto o PWA
+   ou atalho sem o convite, em Nuvem e backup cole o link no campo
+   "Link de acesso da equipe" e clique em "Abrir acesso da equipe".
+   A autorização ocorre automaticamente se o convite estiver ativo.
+
+PERMISSÕES
+- Administrador: importação de JSON, configuração, sincronização oficial,
+  edição de registros e gerenciamento de convites.
+- Novo convite viewer: consulta da carteira de 400 cadastros, dashboard,
+  relatórios, histórico sincronizado, filtros, localização e cobertura.
+  Nenhuma alteração nos registros ou importação de JSON.
+- Operadores antigos continuam com as permissões anteriores (registro de
+  visitas, sem manutenção administrativa). Se for necessário revogar
+  algum convite antigo, ajuste active=false no Firebase somente após
+  conferir quem o utiliza. Não compartilhamos dados com visitantes
+  anônimos sem um convite válido, pois são dados comerciais.
+- Nunca inclua a senha oficial, backups privados ou tokens de acesso
+  no GitHub. O link é uma autorização de consulta, compartilhe apenas
+  com a equipe. Não confunda convite com acesso de administrador.
 
 DASHBOARD
 - Indicadores principais: total de cadastros, visitados e pendentes Rota Dev,
@@ -61,14 +73,13 @@ diferir do consolidado de PVs únicos. 14 PVs sem dado comercial não são
 tratados como sem cobertura.
 
 VALIDAÇÃO
-Sintaxe JS e IDs do HTML conferidos. Teste de integração/renderização
-simulado com os 400 cadastros do backup, as duas listas oficiais e os dados
-reais da Karen; filtros, meses sem dados, acesso de operador, dados extras,
-variável oficial e atualização simulada positivos. Simulação com a base de 400 cadastros: André 184/16 passou para
-185/15, mesmo com a variável atrasada. Sessão renovada após recarga da
-aba e removida ao desconectar. Karen e dashboard conferidos em teste VM.
-Não foi feita nova consulta autenticada ao portal real nem teste visual
-no Chromium local (binário indisponível).
-Não publicado automaticamente no GitHub; o acesso de gravação havia
-sido recusado pelo conector. Não há credenciais ou dados privados novos
-incluídos no pacote público.
+Sintaxe JS e IDs do HTML conferidos. Testes simulados com os 400
+cadastros, duas listas oficiais e dados reais de referência da Karen:
+dashboard viewer e acesso de consulta, importação bloqueada para viewer,
+link reutilizado e preservado ao recarregar, passagem de 184/16 para
+185/15, intervalo de 1 minuto e atualização das coberturas.
+A V12 foi confirmada em produção pelo usuário no PC: 185 / 15.
+A V13 ainda precisa das novas regras publicadas, instalação e teste real
+no celular. Não foi aplicado nem testado em emulador o arquivo de regras;
+não há Firebase CLI local. Nenhuma alteração foi feita no portal Rota Dev
+ou no painel da Karen. GitHub exige publicação manual.

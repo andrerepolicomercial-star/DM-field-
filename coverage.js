@@ -50,7 +50,7 @@ function validateSnapshot(v){
 }
 function categories(flags){return flags?{candies:flags[0],spirits:flags.slice(1,4).some(Boolean),artd:flags[4]}:null}
 if(typeof module==='object'&&module.exports){module.exports={PV,period,project,validateSnapshot,categories,summarizeClients};return}
-const W=root,D=W.document,el=id=>D.getElementById(id),authorized=()=>['admin','operator'].includes(W.dmRole),admin=()=>W.dmRole==='admin',validClient=c=>OWNERS.includes(c?.owner),storageKey='dm-field-official-rota-v2';
+const W=root,D=W.document,el=id=>D.getElementById(id),authorized=()=>['admin','operator','viewer'].includes(W.dmRole),admin=()=>W.dmRole==='admin',validClient=c=>OWNERS.includes(c?.owner),storageKey='dm-field-official-rota-v2';
 let clientSignature='',data=null,snapshots=new Map(),rawSnapshots={},request=null,lastAttempt=0,stale=false,message='Entre no DM Field para consultar os indicadores.',storageMessage='',restored=false,rotaStatus='Rota Dev · conexão não ativa; lista da última consulta.';
 const base='https://karenoliveiragyn2-stack.github.io/desempenho/',paths=['frontend/data/','data/'];
 function currentClients(){return (W.dmCoverageClients?.()||[]).filter(validClient)}
