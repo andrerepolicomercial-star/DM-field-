@@ -11,18 +11,22 @@ const today=()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_
 function buildSnapshot(polls,variable,owner,period,codes,captured=today()){
  if(!OWNERS.includes(owner)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(period))throw Error('Carteira ou período inválido.');
  const expected=new Set(codes.map(pv).filter(Boolean));
- if(expected.size!==200)throw Error('A carteira local precisa ter os 200 códigos oficiais únicos.');
- if(variable?.mes!==period||variable?.eu?.base!==200||!Number.isInteger(variable.eu.visitados)||variable.eu.visitados<0||variable.eu.visitados>200)throw Error('A variável oficial não confirmou o mês e a base de 200 clientes.');
- const m=MONTHS[Number(period.slice(5))-1],year=period.slice(0,4),target=owner==='André'?/candies.*rgyn\s*b|rgyn\s*b.*candies/:/spirits?.*rgyn\s*a|rgyn\s*a.*spirits?/;
+ if(!expected.size)throw Error('A carteira local não está disponível.');
+ const m=MONTHS[Number(period.slice(5))-1],year=period.slice(0,4),target=owner==='André'?/candies.*rgyn\s*b|rgyn\s*b.*candies/:/spirit[sz]?.*rgyn\s*a|rgyn\s*a.*spirit[sz]?/;
  let candidates=[];
  for(const p of Array.isArray(polls)?polls:[]){
   const name=norm(p?.nome);
   if(!target.test(name)||!name.includes(m)||!name.includes(year)||!Array.isArray(p.clientes)||!Array.isArray(p.respostas))continue;
   const roster=new Set(p.clientes.map(c=>pv(c.cod)));
-  if(roster.has('')||roster.size!==expected.size||![...expected].every(k=>roster.has(k)))continue;
+  if(roster.has('')||roster.size<1||roster.size>200||roster.size!==p.clientes.length||![...roster].some(k=>expected.has(k)))continue;
   const done=new Set(p.respostas.filter(r=>r&&r.r&&roster.has(pv(r.cod))).map(r=>pv(r.cod)));
-  if(done.size!==variable.eu.visitados)continue;
-  candidates.push({format:'dm-rota-dev-v1',owner,period,captured,roster:[...roster],pending:[...roster].filter(k=>!done.has(k)),official:{total:200,visits:done.size,candies:Number(variable.eu.candiesCobertura)||0,spirits:Number(variable.eu.spirits)||0,artd:Number(variable.eu.artd)||0},source:'Rota Dev oficial — leitura autenticada'});
+  // A variável é pessoal: nunca use o total de André para validar a pesquisa de João Victor.
+  let aggregate={};
+  if(owner==='André'&&variable?.mes===period&&Number(variable?.eu?.base)===roster.size&&Number.isInteger(Number(variable.eu.visitados))){
+   if(done.size!==Number(variable.eu.visitados))continue;
+   aggregate={candies:Number(variable.eu.candiesCobertura)||0,spirits:Number(variable.eu.spirits)||0,artd:Number(variable.eu.artd)||0};
+  }
+  candidates.push({format:'dm-rota-dev-v1',owner,period,captured,roster:[...roster],pending:[...roster].filter(k=>!done.has(k)),official:{total:roster.size,visits:done.size,...aggregate},source:'Rota Dev oficial — pesquisa autenticada; PVs não listados permanecem sem confirmação'});
  }
  if(!candidates.length)throw Error('A pesquisa de '+owner+' não está disponível com lista e total oficiais compatíveis nesta conta. Nenhum PV foi presumido.');
  if(candidates.some(x=>JSON.stringify(x.pending.slice().sort())!==JSON.stringify(candidates[0].pending.slice().sort())))throw Error('Há pesquisas divergentes para esta carteira; conferência manual necessária.');
@@ -59,13 +63,13 @@ async function sync(force=true){
  const mark=epoch;syncing=true;last=Date.now();const month=el('routeMonth')?.value||today().slice(0,7),clients=W.dmCoverageClients?.()||[];let success=new Set(),errors=[];
  status('Consultando somente os dados oficiais autorizados…');
  try{for(const a of accounts.values()){for(const cat of a.categories){try{
- const variable=await rpc(a,'minha_variavel',{p_mes:month},cat),j=await rpc(a,'minhas_pesquisas',{p_versoes:{}},cat);if(!admin()||epoch!==mark)return;
+ let variable=null;try{variable=await rpc(a,'minha_variavel',{p_mes:month},cat)}catch{}const j=await rpc(a,'minhas_pesquisas',{p_versoes:{}},cat);if(!admin()||epoch!==mark)return;
  for(const owner of OWNERS){try{const snap=buildSnapshot(j?.pesquisas,variable,owner,month,clients.filter(c=>c.owner===owner).map(c=>c.pv));W.dmCoverage.importOfficial(snap);success.add(owner)}catch(e){errors.push(String(e.message||e))}}
  }catch(e){errors.push(String(e.message||e));}}}
  if(admin()&&epoch===mark)status(success.size?'Atualização oficial confirmada: '+[...success].join(', ')+'. '+(success.size<2?'A outra carteira exige acesso oficial autorizado. ':'')+'Próxima consulta em até 5 minutos com o DM Field aberto.':'Nenhuma lista oficial atualizada. '+(errors[0]||'Confira o acesso e o período.')+' As listas anteriores foram preservadas.');
  }finally{syncing=false}
 }
-function disconnect(){epoch++;accounts.clear();last=0;status('Sessões oficiais encerradas neste painel. As listas consultadas continuam no dispositivo.');if(el('dmRotaPassword'))el('dmRotaPassword').value=''}
+function disconnect(){epoch++;accounts.clear();last=0;status('Sessões oficiais encerradas neste painel. As listas consultadas continuam salvas no DM Field.');if(el('dmRotaPassword'))el('dmRotaPassword').value=''}
 function auth(){if(el('dmRotaConnectBox'))el('dmRotaConnectBox').hidden=!admin();if(!admin()&&accounts.size)disconnect()}
 W.dmRotaOfficial={sync,disconnect};
 if(el('dmRotaConnect')){el('dmRotaConnect').onclick=connect;el('dmRotaDisconnect').onclick=disconnect;el('dmRotaSyncNow').onclick=()=>{if(!accounts.size)status('Conecte uma conta oficial primeiro.');else sync(true)}}

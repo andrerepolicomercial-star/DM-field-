@@ -1,49 +1,55 @@
-DM FIELD NOVOS NEGÓCIOS — André Repoli | atualização V9.0
-=========================================================
-DESTINO ÚNICO: https://github.com/andrerepolicomercial-star/DM-field-
-Não altere o GitHub da Karen nem o repositório Rota Dev / Novos Negócios.
+DM FIELD NOVOS NEGÓCIOS — André Repoli | V10.0
+==============================================
+DESTINO ÚNICO: github.com/andrerepolicomercial-star/DM-field-
+Não altere Karen nem Rota Dev. Não publique os dados privados de clientes.
 
-1. Antes da publicação, no DM Field atual, faça um Backup JSON como administrador.
-   Mantenha o backup privado. Não envie o JSON com clientes ou visitas ao GitHub.
-2. Extraia o ZIP. No GitHub do André Repoli, branch main, clique Add file > Upload files.
-   Envie SOMENTE estes sete arquivos juntos, na raiz:
-     index.html, dm-light.css, visit-ledger.js, coverage.js, rota-official.js,
-     firebase-sync.js, sw.js
-   Não exclua outros arquivos do repositório. Não altere firebase-config.js.
-3. Commit changes. Aguarde a publicação e feche/reabra o app em todos os aparelhos.
-   IMPORTANTE: todos os operadores devem usar a versão nova ANTES de editar
-   visitas, pois a versão antiga não conhece os registros de correção.
-4. Acesse Minha rota. O Dashboard continua visível. Em Mais funções você
-   encontra Histórico, Relatórios, Nuvem e backup. Analytics manual e Portfólio
-   foram retirados da navegação; os dados antigos não foram apagados.
-5. Em uma visita existente, use Editar visita e marque Não atendi se desejar
-   deixar o cliente pendente no DM Field. O sistema pede confirmação e
-   preserva as alterações/exclusões em Histórico > Alterações e exclusões.
-   A correção vale para o mês do registro, não apaga os outros meses nem
-   altera a visita oficial do Rota Dev. Operadores autorizados podem editar.
-6. Minha rota > Integrações e localização > Rota Dev:
-   com acesso de administrador, conecte sua conta oficial AUTORIZADA.
-   A senha é enviada diretamente ao Supabase oficial e não é gravada no
-   GitHub, nos backups ou no navegador. A sessão fica somente em memória.
-   Conecte a conta com acesso à carteira RGYN A para obter os dados de Spirits,
-   se sua própria conta não possuir autorização para ela.
-   A integração consulta a lista e a variável oficial; só aplica a lista se
-   os 200 PVs e o total de visitados coincidirem. Atualiza a cada cinco minutos
-   com o DM Field aberto, e ao voltar à aba. Não grava nada no sistema oficial.
-   As listas recuperadas ficam armazenadas no navegador do administrador
-   e podem ser incluídas no Backup JSON privado. Não são publicadas no GitHub.
-   Ao encerrar a sessão do navegador, reconecte as contas para sincronizar ao vivo.
-7. O painel da Karen é atualizado a cada 15 minutos enquanto o app está ativo,
-   consultando os PVs das duas carteiras. PV sem dados permanece sem informação.
-   Compra identificada não é automaticamente cobertura qualificada.
-8. O Dashboard distingue dados de visitas do DM, visitas oficiais e compras.
-   Não modifique permissões da nuvem existentes. As correções são novos
-   registros de visita compatíveis com a fila de criação atual. O Firebase
-   precisa confirmar o envio na instalação real.
+INSTALAÇÃO
+1. Faça um backup JSON privado da versão atual no DM Field (administrador).
+2. Extraia este ZIP e publique na raiz do repositório próprio (branch principal)
+   todos os arquivos de aplicativo incluídos. Não exclua os demais arquivos
+   existentes. LEIA-ME.txt é apenas instrução. O firebase-config.js e os
+   ícones aqui são os mesmos publicados no GitHub na consulta.
+3. Aguarde o GitHub Pages atualizar; feche/reabra em todos os aparelhos.
+4. No dispositivo administrador, Minha rota > Integrações e localização >
+   Importar lista oficial. Selecione o arquivo PRIVADO separado:
+   Rota_Dev_Duas_Carteiras_2026-12-27.json.
+   Nunca envie esse JSON para o GitHub público.
+5. Confira "Nuvem e backup": aguarde Conectado · sem alterações pendentes.
+   O JSON é armazenado nos cadastros já existentes em seu Firebase, não cria
+   clientes, visitas nem histórico fictício. Operadores autorizados leem
+   a referência oficial do mesmo armazenamento quando sincronizados.
+6. Para atualizar automaticamente, em Integrações e localização, conecte
+   sua conta oficial Rota Dev autorizada. O conector consulta as pesquisas
+   de ambas carteiras disponíveis nessa conta, a cada 5 minutos com o
+   aplicativo aberto e ao voltar à aba. A senha segue diretamente ao
+   Supabase de origem; a sessão fica em memória e deverá ser reconectada
+   se a página/sessão for encerrada. Nenhum dado é gravado no Rota Dev.
+   O painel Karen é consultado a cada 15 minutos com o app ativo.
+7. Minha rota usa a visita oficial quando encontrada; "Sem visita no DM
+   (local)" permite consultar o histórico de atendimento local separado.
+   Editar/excluir/redefinir visita no DM não muda o portal oficial.
+   Os seis PVs da pesquisa RGYN A que também estão em RGYN B usam a
+   informação do mesmo PV compartilhado; a origem fica visível. Se um PV
+   não for encontrado em nenhuma lista autorizada ele aparece sem confirmação,
+   não é presumido visitado ou pendente.
 
-VALIDAÇÃO: sintaxe JavaScript, estrutura HTML/menus e testes automatizados de
-projeção de correções, preservação de outros clientes/meses, seleção das duas
-carteiras, conferência dos 200 PVs e divergência de totais. A integração oficial
-não foi testada com as contas reais, e o envio Firebase em produção precisa
-ser confirmado. Nenhuma alteração foi publicada automaticamente: a integração
-GitHub disponível recusou gravação (403).
+CONFERÊNCIA 27/12/2026
+Backup completo: 400 cadastros comerciais / 394 PVs únicos.
+RGYN B André: 184 visitados, 16 pendentes, 200 identificados por PV.
+RGYN A João Victor: 172 de 194 visitados na pesquisa; os outros 6 cadastros
+são PVs compartilhados confirmados visitados em RGYN B. Total por PV:
+178 visitados de 200, 22 pendentes. 193/200 com dados comerciais em cada
+carteira no painel Karen: apenas compras registradas (Perfetti, Campari,
+Dreher, Aperol, ARTD), não cobertura qualificada da variável.
+A lista oficial é um estado consultado, não o histórico de eventos.
+O TXT do WhatsApp contém 1.010 mídias ocultas e não contém PVs de sete
+dígitos no texto; não foram transformadas em visitas.
+
+VALIDAÇÃO
+Sintaxe JS, estrutura do aplicativo, preservação do ledger de correções,
+testes com 400 cadastros reais do backup e snapshots das duas pesquisas,
+incluindo acesso de operador, compartilhamento por PV e indicadores.
+Testes de aplicação simulados; não houve publicação nem confirmação de
+gravação Firebase em produção pelo assistente, porque GitHub retorna 403
+para gravação. O administrador deve instalar o ZIP e importar o JSON
+privado uma vez ou conectar a fonte oficial.
