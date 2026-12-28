@@ -1,5 +1,5 @@
-DM FIELD — NOVOS NEGÓCIOS | ANDRÉ REPOLI | V11
-Dashboard oficial e Big Bets
+DM FIELD — NOVOS NEGÓCIOS | ANDRÉ REPOLI | V12
+Sincronização automática Rota Dev e Big Bets
 ==============================================
 Destino único: https://github.com/andrerepolicomercial-star/DM-field-
 Não altere os sistemas da Karen ou Rota Dev.
@@ -8,19 +8,29 @@ INSTALAÇÃO
 1. Faça backup JSON privado no DM Field (administrador), como precaução.
 2. Extraia o ZIP e publique os arquivos de aplicativo na raiz do seu
    repositório próprio. Não exclua arquivos complementares existentes.
-   Para atualizar V10, os três arquivos alterados são index.html,
-   coverage.js e sw.js; o pacote também inclui todos os demais ativos.
+   Para atualizar V11, os arquivos alterados são index.html,
+   coverage.js, rota-official.js e sw.js; o pacote também inclui todos os demais ativos.
    LEIA-ME.txt é apenas instrução.
 3. Aguarde a publicação e atualize com Ctrl+F5. Não limpe dados do navegador.
 4. Abra Dashboard. As listas oficiais importadas na V10 e o histórico
    permanecem no armazenamento e no Firebase existente; não é necessário
    importar novamente se já sincronizados. Não envie JSON privado ao GitHub.
-5. Para manter a visitação atualizada, conecte a conta oficial autorizada
-   do Rota Dev em Minha rota > Integrações e localização. A sessão fica
-   em memória e precisa ser reconectada após encerramento/recarregamento.
-   O aplicativo consulta Rota Dev a cada 5 minutos enquanto aberto e
-   Karen a cada 15 minutos. Em Dashboard, Atualizar dados força consulta
-   imediata, se a conexão oficial estiver ativa.
+5. Em Minha rota > Integrações e localização, conecte a conta oficial
+   autorizada do Rota Dev. Marque a autorização e, somente em aparelho
+   pessoal, a opção "Manter sessão oficial nesta aba". A senha nunca
+   é guardada. Com essa opção, tokens de sessão ficam no sessionStorage
+   desta aba para permitir renovação e recarga; não vão ao Firebase,
+   GitHub ou backup. Desconectar remove esses tokens. Ao fechar a aba,
+   a sessão pode precisar ser refeita. Não há sincronização em servidor
+   com a aba fechada.
+6. Rota Dev: consulta a cada minuto com a aba aberta e ativa, ao
+   retornar à aba e ao recuperar a conexão. Karen: a cada cinco minutos
+   com a aba viva. O horário e o resultado do Rota Dev ficam visíveis
+   na rota; se houver falha, os últimos dados são mantidos.
+7. Em Dashboard, Atualizar dados força consulta imediata (exige sessão
+   oficial ativa para visitas). A lista válida por PV é atualizada
+   mesmo se o agregado da variável atrasar; variável qualificada só
+   aparece quando seus totais são compatíveis.
 
 DASHBOARD
 - Indicadores principais: total de cadastros, visitados e pendentes Rota Dev,
@@ -39,7 +49,7 @@ DASHBOARD
 - Filtro mensal das fontes; filtros de datas locais separados; WhatsApp
   do Dashboard agora usa os indicadores oficiais/comerciais.
 
-Conferência do painel consultado em 27/12/2026 com o backup completo:
+Referência inicial do painel consultado em 27/12/2026 com o backup completo:
 400 cadastros, 394 PVs distintos, 380 PVs encontrados no Big Bets.
 No consolidado: 150 Perfetti, 133 Spiritz (união de marcas), 68 ARTD.
 Rota Dev: 362 cadastros visitados e 38 pendentes, incluindo os seis PVs
@@ -54,8 +64,11 @@ VALIDAÇÃO
 Sintaxe JS e IDs do HTML conferidos. Teste de integração/renderização
 simulado com os 400 cadastros do backup, as duas listas oficiais e os dados
 reais da Karen; filtros, meses sem dados, acesso de operador, dados extras,
-variável oficial e atualização simulada positivos. O teste visual no
-Chromium local não pôde executar porque o binário não está instalado.
+variável oficial e atualização simulada positivos. Simulação com a base de 400 cadastros: André 184/16 passou para
+185/15, mesmo com a variável atrasada. Sessão renovada após recarga da
+aba e removida ao desconectar. Karen e dashboard conferidos em teste VM.
+Não foi feita nova consulta autenticada ao portal real nem teste visual
+no Chromium local (binário indisponível).
 Não publicado automaticamente no GitHub; o acesso de gravação havia
 sido recusado pelo conector. Não há credenciais ou dados privados novos
 incluídos no pacote público.

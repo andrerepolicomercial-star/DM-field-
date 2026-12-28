@@ -3,6 +3,7 @@
 'use strict';
 const KEYS=['PERFETTI TT','CAMPARI','DREHER','APEROL','ARTD KO'],OWNERS=['André','João Victor'];
 const MONTHS=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const stamp=v=>typeof v?.capturedAt==='string'&&Number.isFinite(Date.parse(v.capturedAt))?Date.parse(v.capturedAt):Date.parse((v?.captured||'1970-01-01')+'T00:00:00-03:00')||0;
 const PV=v=>/^\d+$/.test(String(v??'').trim())?String(Number(v)).trim():'';
 function period(label){const m=String(label??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/^([a-z]+)\s*\/\s*(\d{2}|\d{4})$/);return m&&MONTHS.includes(m[1])?(m[2].length===2?'20'+m[2]:m[2])+'-'+String(MONTHS.indexOf(m[1])+1).padStart(2,'0'):null}
 function project(payload,codes){
@@ -45,24 +46,24 @@ function validateSnapshot(v){
  const purchaseFlags=new Map();
  if(v.purchaseFlags!==undefined){if(typeof v.purchaseFlags!=='object'||Array.isArray(v.purchaseFlags)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(v.purchaseMonth)||!/^[0-9TZ:+.\-]{10,40}$/.test(v.purchaseUpdated))throw Error('Indicadores comerciais inválidos');for(const [id,flags] of Object.entries(v.purchaseFlags)){if(!roster.has(PV(id))||!Array.isArray(flags)||flags.length!==5||flags.some(x=>typeof x!=='boolean'))throw Error('Indicador comercial inválido');purchaseFlags.set(PV(id),flags)}}
  const variable={};for(const k of ['candies','spirits','artd']){const n=v.official?.[k];if(Number.isInteger(n)&&n>=0&&n<=roster.size)variable[k]=n;}
- return {owner:v.owner,month:v.period,date:v.captured,roster,pending,variable,purchaseFlags,purchaseMonth:v.purchaseMonth,purchaseUpdated:v.purchaseUpdated};
+ return {owner:v.owner,month:v.period,date:v.captured,at:v.capturedAt||v.captured,roster,pending,variable,purchaseFlags,purchaseMonth:v.purchaseMonth,purchaseUpdated:v.purchaseUpdated};
 }
 function categories(flags){return flags?{candies:flags[0],spirits:flags.slice(1,4).some(Boolean),artd:flags[4]}:null}
 if(typeof module==='object'&&module.exports){module.exports={PV,period,project,validateSnapshot,categories,summarizeClients};return}
 const W=root,D=W.document,el=id=>D.getElementById(id),authorized=()=>['admin','operator'].includes(W.dmRole),admin=()=>W.dmRole==='admin',validClient=c=>OWNERS.includes(c?.owner),storageKey='dm-field-official-rota-v2';
-let clientSignature='',data=null,snapshots=new Map(),rawSnapshots={},request=null,lastAttempt=0,stale=false,message='Entre no DM Field para consultar os indicadores.',storageMessage='',restored=false;
+let clientSignature='',data=null,snapshots=new Map(),rawSnapshots={},request=null,lastAttempt=0,stale=false,message='Entre no DM Field para consultar os indicadores.',storageMessage='',restored=false,rotaStatus='Rota Dev · conexão não ativa; lista da última consulta.';
 const base='https://karenoliveiragyn2-stack.github.io/desempenho/',paths=['frontend/data/','data/'];
 function currentClients(){return (W.dmCoverageClients?.()||[]).filter(validClient)}
 function currentCodes(){return currentClients().map(c=>c.pv)}
 function snapshotKey(owner,m){return owner+'|'+m}
 function matchesRoster(s){const keys=new Set(currentClients().filter(c=>c.owner===s.owner).map(c=>PV(c.pv)).filter(Boolean));return [...s.roster].some(x=>keys.has(x))}
-function report(){if(el('dmCoveragePanel'))el('dmCoveragePanel').hidden=!authorized();if(el('dmCoverageImport'))el('dmCoverageImport').hidden=!admin();if(el('dmCoverageStatus'))el('dmCoverageStatus').textContent=message+(snapshots.size?' · '+[...snapshots.values()].map(s=>s.owner+' '+s.month+': '+(s.roster.size-s.pending.size)+' visitados / '+s.pending.size+' pendentes, consulta '+s.date).join(' · '):'')+(storageMessage?' · '+storageMessage:'');}
+function report(){if(el('dmCoveragePanel'))el('dmCoveragePanel').hidden=!authorized();if(el('dmCoverageImport'))el('dmCoverageImport').hidden=!admin();if(el('dmCoverageStatus'))el('dmCoverageStatus').textContent=message+(snapshots.size?' · '+[...snapshots.values()].map(s=>s.owner+' '+s.month+': '+(s.roster.size-s.pending.size)+' visitados / '+s.pending.size+' pendentes, consulta '+(s.at.includes('T')?new Date(s.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):s.date)).join(' · '):'')+(storageMessage?' · '+storageMessage:'');if(el('dmRotaLiveStatus'))el('dmRotaLiveStatus').textContent=authorized()?rotaStatus:'';}
 function rerender(){report();W.renderAll?.()}
 function stored(){try{const r=JSON.parse(localStorage.getItem(storageKey)||'{}');return r&&typeof r==='object'&&!Array.isArray(r)?r:{}}catch{return {}}}
 function restore(){
  if(!authorized()||!currentClients().length)return false;
- const cloudRaw={};for(const c of currentClients())for(const [k,v] of Object.entries(c.dmOfficialSnapshots||{})){if(v?.owner===c.owner&&(!cloudRaw[k]||String(v.captured)>=String(cloudRaw[k].captured)))cloudRaw[k]=v;}
- const localRaw=admin()?stored():{},merged={...localRaw,...cloudRaw};
+ const cloudRaw={};for(const c of currentClients())for(const [k,v] of Object.entries(c.dmOfficialSnapshots||{})){if(v?.owner===c.owner&&(!cloudRaw[k]||stamp(v)>=stamp(cloudRaw[k])))cloudRaw[k]=v;}
+ const localRaw=admin()?stored():{},merged={...cloudRaw};for(const [k,v] of Object.entries(localRaw)){if(!merged[k]||stamp(v)>stamp(merged[k]))merged[k]=v;}
  const fingerprint=JSON.stringify(merged)+'|'+currentClients().map(c=>c.owner+'|'+c.pv).sort().join(';');
  if(restored===fingerprint)return false;restored=fingerprint;rawSnapshots={};snapshots=new Map();
  for(const v of Object.values(merged)){try{const next=validateSnapshot(v);if(matchesRoster(next)){const k=snapshotKey(next.owner,next.month);rawSnapshots[k]=v;snapshots.set(k,next)}}catch{}}
@@ -72,8 +73,10 @@ function restore(){
 function accept(raw){
  if(!admin())throw Error('Use o dispositivo administrador para importar dados oficiais.');
  const next=validateSnapshot(raw);if(!matchesRoster(next))throw Error('Nenhum PV desta lista corresponde à carteira local.');const k=snapshotKey(next.owner,next.month),old=rawSnapshots[k];
- if(old&&String(old.captured)>String(raw.captured))throw Error('Já existe uma lista mais recente para esta carteira.');
+ if(old&&stamp(old)>stamp(raw))throw Error('Já existe uma lista mais recente para esta carteira.');
  if(!raw.purchaseFlags&&old?.purchaseFlags&&old.purchaseMonth===raw.period)raw={...raw,purchaseFlags:old.purchaseFlags,purchaseMonth:old.purchaseMonth,purchaseUpdated:old.purchaseUpdated};
+ const substantive=v=>JSON.stringify({...v,captured:undefined,capturedAt:undefined});
+ if(old&&substantive(old)===substantive(raw)&&stamp(raw)-stamp(old)<300000){return next;}
  const nextRaw={...rawSnapshots,[k]:raw};localStorage.setItem(storageKey,JSON.stringify(nextRaw));rawSnapshots=nextRaw;snapshots.set(k,validateSnapshot(raw));
  const result=W.dmSaveOfficialSnapshots?.([raw]);storageMessage=result?'Lista armazenada na carteira; envio à nuvem sujeito à confirmação.':'Lista salva neste dispositivo.';
  rerender();return next;
@@ -96,7 +99,7 @@ function badgeHtml(c,m,compact=false){if(!authorized()||!validClient(c))return '
  return '<div class="dmCovBlock"><div class="dmCovChips">'+badge('Candies',cat?.candies,compact)+badge('Spiritz',cat?.spirits,compact)+badge('ARTD',cat?.artd,compact)+'</div>'+(compact?'':(brands?'<small>Indicadores Spiritz: '+brands+'</small>':'')+(cat?.candies&&cat?.spirits&&cat?.artd?'<small class="dmCovLead">Compra nas três categorias — conferir qualificação da variável.</small>':'')+(v?'<small class="dmCovVisit '+(v==='done'?'yes':'no')+'">'+officialOrigin(c,m)+': '+(v==='done'?'visitado':'pendente')+' · '+s.date+'</small>':'')+(raw&&data?.month!==m?'<small>Indicador no arquivo de referência.</small>':'')+(stale&&raw&&data?.month===m?'<small>Última consulta disponível; atualização falhou.</small>':'') )+'</div>'}
 function matches(c,m){const f=el('dmCoverageFilter')?.value||'all';if(!authorized()||f==='all')return true;if(!validClient(c))return false;const v=official(c,m),x=categories(purchase(c,m));if(f==='rotaPending')return v==='pending';if(f==='rotaDone')return v==='done';if(f==='rotaUnknown')return v===null;if(f==='unknown')return !x;if(!x)return false;return f==='candies'?!x.candies:f==='spirits'?!x.spirits:f==='artd'?!x.artd:f==='allBuy'?x.candies&&x.spirits&&x.artd:true}
 async function json(url,signal){const r=await fetch(url,{cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer',signal});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
-async function refresh(force=false){const sig=currentCodes().slice().sort().join(';');if(sig!==clientSignature){clientSignature=sig;force=true;}if(!authorized()||!sig||request||(!force&&Date.now()-lastAttempt<900000))return;const controller=new AbortController();request=controller;lastAttempt=Date.now();message='Consultando painel comercial…';report();const timer=setTimeout(()=>controller.abort(),18000);try{let next=null;for(const p of paths){try{next=project(await json(base+p+'payload.json',controller.signal),currentCodes());break}catch(e){if(controller.signal.aborted)throw e}}if(!next)throw Error('Painel não disponível');if(!authorized())return;data={...next,updatedAt:new Date().toISOString()};stale=false;message='Compras no painel '+next.month+' · '+next.flags.size+' PVs encontrados · '+new Date().toLocaleString('pt-BR')+'. Não comprova cobertura qualificada.';}catch(e){if(authorized()){stale=!!data;message=data?'Falha na atualização. Última consulta de '+data.month+'.':'Painel indisponível. Nenhum indicador presumido.'}}finally{clearTimeout(timer);if(request===controller)request=null;rerender()}}
+async function refresh(force=false){const sig=currentCodes().slice().sort().join(';');if(sig!==clientSignature){clientSignature=sig;force=true;}if(!authorized()||!sig||request||(!force&&Date.now()-lastAttempt<300000))return;const controller=new AbortController();request=controller;lastAttempt=Date.now();message='Consultando painel comercial…';report();const timer=setTimeout(()=>controller.abort(),18000);try{let next=null;for(const p of paths){try{next=project(await json(base+p+'payload.json',controller.signal),currentCodes());break}catch(e){if(controller.signal.aborted)throw e}}if(!next)throw Error('Painel não disponível');if(!authorized())return;data={...next,updatedAt:new Date().toISOString()};stale=false;message='Compras no painel '+next.month+' · '+next.flags.size+' PVs encontrados · '+new Date().toLocaleString('pt-BR')+'. Não comprova cobertura qualificada.';}catch(e){if(authorized()){stale=!!data;message=data?'Falha na atualização. Última consulta de '+data.month+'.':'Painel indisponível. Nenhum indicador presumido.'}}finally{clearTimeout(timer);if(request===controller)request=null;rerender()}}
 function reset(){if(el('dmCoverageFilter'))el('dmCoverageFilter').value='all'}
 function authChanged(){if(!authorized()){if(request)request.abort();data=null;snapshots.clear();rawSnapshots={};restored=false;storageMessage='';stale=false;lastAttempt=0;message='Entre no DM Field para consultar os indicadores.';reset();rerender();return}if(restore())rerender();if(admin()&&W.dmCloud?.canRestoreSellerDirectory?.()){try{W.dmSaveOfficialSnapshots?.(Object.values(rawSnapshots))}catch{}}report();refresh()}
 function dashboardSummary(owner,m,subset){
@@ -110,8 +113,8 @@ function dashboardSummary(owner,m,subset){
  const volume=live?data.volumeKeys.map(name=>{let known=0,met=0,pace=0,behind=0,ambiguous=0;for(const id of ids){const v=data.volume.get(id)?.[name];if(v==='ambiguous'){ambiguous++;continue;}if(Array.isArray(v)){known++;if(v[3]===2)met++;else if(v[3]===1)pace++;else behind++;}}return{name,known,met,pace,behind,ambiguous,unknown:ids.length-known-ambiguous};}):[];
  return {...x,month:m,commercialSource:live?(stale?'stale':'live'):x.known?'snapshot':'none',commercialAt:live?data.updatedAt:refDates.at(-1)||null,officialDates:dates,variables:vars,filtered,extras,volume};
 }
-W.dmCoverage={badgeHtml,matches,reset,refresh,officialStatus:official,officialOrigin,hasSnapshot,importOfficial:accept,importBundle,exportOfficial:()=>admin()?Object.values(rawSnapshots):[],purchase,summary:dashboardSummary};
+W.dmCoverage={setRotaStatus(t){rotaStatus=t;report()},badgeHtml,matches,reset,refresh,officialStatus:official,officialOrigin,hasSnapshot,importOfficial:accept,importBundle,exportOfficial:()=>admin()?Object.values(rawSnapshots):[],purchase,summary:dashboardSummary};
 
 if(el('dmCoveragePanel')){el('dmCoverageRefresh').onclick=()=>{refresh(true);W.dmRotaOfficial?.sync?.()};el('dmCoverageFilter').onchange=()=>{W.renderRoute?.()};el('dmCoverageFile').onchange=async e=>{const f=e.target.files?.[0];if(!f||!admin())return;try{importBundle(JSON.parse(await f.text()));el('routeStatus').value='pending';reset();W.renderRoute?.()}catch(err){storageMessage='Importação recusada: '+String(err.message);report()}finally{e.target.value=''}};el('dmCoverageClear').onclick=()=>{if(!admin()||!confirm('Remover as listas oficiais salvas neste dispositivo? Os registros de visita permanecem.'))return;try{localStorage.removeItem(storageKey)}catch{}rawSnapshots={};snapshots.clear();storageMessage='Listas removidas.';reset();restore();rerender()}}
-W.addEventListener('dm-cloud-status',authChanged);D.addEventListener('visibilitychange',()=>{if(!D.hidden)refresh()});setInterval(()=>{if(!D.hidden)refresh()},900000);if(authorized())authChanged();else report();
+W.addEventListener('dm-cloud-status',authChanged);D.addEventListener('visibilitychange',()=>{if(!D.hidden)refresh()});setInterval(()=>{if(!D.hidden)refresh()},300000);if(authorized())authChanged();else report();
 })(typeof window==='undefined'?globalThis:window);
