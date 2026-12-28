@@ -43,27 +43,47 @@ function validateSnapshot(v){
  if(v?.format!=='dm-rota-dev-v1'||!OWNERS.includes(v.owner)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(v.period)||!/^\d{4}-\d{2}-\d{2}$/.test(v.captured)||!Array.isArray(v.roster)||!Array.isArray(v.pending))throw Error('Arquivo de visitação inválido');
  const roster=new Set(v.roster.map(PV)),pending=new Set(v.pending.map(PV));
  if(roster.has('')||pending.has('')||roster.size<1||roster.size>200||roster.size!==v.roster.length||pending.size!==v.pending.length||![...pending].every(p=>roster.has(p))||v.official?.visits!==roster.size-pending.size||v.official?.total!==roster.size)throw Error('Base oficial ou total de visitas divergente');
+ const stage=new Map(),situations=new Map(),validReasons=new Set(['falou','funcionario','ausente','fechado','noturno','novo_dono','nao_existe','recusou']);
+ for(const id of pending)stage.set(id,'unvisited');
+ if(v.stages!==undefined){
+  if(!v.stages||typeof v.stages!=='object')throw Error('Detalhamento oficial inválido');
+  for(const k of ['returning','completed','unclassified']){
+   if(!Array.isArray(v.stages[k]))throw Error('Detalhamento oficial incompleto');
+   for(const id0 of v.stages[k]){const id=PV(id0);if(!roster.has(id)||stage.has(id))throw Error('Status oficial por PV divergente');stage.set(id,k);}
+  }
+  if(stage.size!==roster.size)throw Error('Detalhamento oficial não cobre a lista');
+ }else for(const id of roster)if(!stage.has(id))stage.set(id,'unclassified');
+ for(const [id0,v0] of Object.entries(v.situations||{})){const id=PV(id0);if(roster.has(id)&&!pending.has(id)&&validReasons.has(v0))situations.set(id,v0);}
  const purchaseFlags=new Map();
  if(v.purchaseFlags!==undefined){if(typeof v.purchaseFlags!=='object'||Array.isArray(v.purchaseFlags)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(v.purchaseMonth)||!/^[0-9TZ:+.\-]{10,40}$/.test(v.purchaseUpdated))throw Error('Indicadores comerciais inválidos');for(const [id,flags] of Object.entries(v.purchaseFlags)){if(!roster.has(PV(id))||!Array.isArray(flags)||flags.length!==5||flags.some(x=>typeof x!=='boolean'))throw Error('Indicador comercial inválido');purchaseFlags.set(PV(id),flags)}}
  const variable={};for(const k of ['candies','spirits','artd']){const n=v.official?.[k];if(Number.isInteger(n)&&n>=0&&n<=roster.size)variable[k]=n;}
- return {owner:v.owner,month:v.period,date:v.captured,at:v.capturedAt||v.captured,roster,pending,variable,purchaseFlags,purchaseMonth:v.purchaseMonth,purchaseUpdated:v.purchaseUpdated};
+ return {owner:v.owner,month:v.period,date:v.captured,at:v.capturedAt||v.captured,roster,pending,stage,situations,variable,purchaseFlags,purchaseMonth:v.purchaseMonth,purchaseUpdated:v.purchaseUpdated};
 }
 function categories(flags){return flags?{candies:flags[0],spirits:flags.slice(1,4).some(Boolean),artd:flags[4]}:null}
 if(typeof module==='object'&&module.exports){module.exports={PV,period,project,validateSnapshot,categories,summarizeClients};return}
 const W=root,D=W.document,el=id=>D.getElementById(id),authorized=()=>['admin','operator','viewer'].includes(W.dmRole),admin=()=>W.dmRole==='admin',validClient=c=>OWNERS.includes(c?.owner),storageKey='dm-field-official-rota-v2';
+let workerSnapshots={},workerMetadata={},workerDetails={},workerError='',workerReceived=false;
 let clientSignature='',data=null,snapshots=new Map(),rawSnapshots={},request=null,lastAttempt=0,stale=false,message='Entre no DM Field para consultar os indicadores.',storageMessage='',restored=false,rotaStatus='Rota Dev · conexão não ativa; lista da última consulta.';
 const base='https://karenoliveiragyn2-stack.github.io/desempenho/',paths=['frontend/data/','data/'];
 function currentClients(){return (W.dmCoverageClients?.()||[]).filter(validClient)}
 function currentCodes(){return currentClients().map(c=>c.pv)}
 function snapshotKey(owner,m){return owner+'|'+m}
 function matchesRoster(s){const keys=new Set(currentClients().filter(c=>c.owner===s.owner).map(c=>PV(c.pv)).filter(Boolean));return [...s.roster].some(x=>keys.has(x))}
-function report(){if(el('dmCoveragePanel'))el('dmCoveragePanel').hidden=!authorized();if(el('dmCoverageImport'))el('dmCoverageImport').hidden=!admin();if(el('dmCoverageStatus'))el('dmCoverageStatus').textContent=message+(snapshots.size?' · '+[...snapshots.values()].map(s=>s.owner+' '+s.month+': '+(s.roster.size-s.pending.size)+' visitados / '+s.pending.size+' pendentes, consulta '+(s.at.includes('T')?new Date(s.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):s.date)).join(' · '):'')+(storageMessage?' · '+storageMessage:'');if(el('dmRotaLiveStatus')){const latest=[...snapshots.values()].map(s=>s.at||s.date).filter(Boolean).sort().at(-1);el('dmRotaLiveStatus').textContent=admin()?rotaStatus:authorized()?(latest?'Rota Dev · dados recebidos da nuvem · '+(latest.includes('T')?new Date(latest).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):latest):'Rota Dev · aguardando a primeira lista oficial na nuvem.'):'Aguardando conexão à nuvem.';}}
+function report(){if(el('dmCoveragePanel'))el('dmCoveragePanel').hidden=!authorized();if(el('dmCoverageImport'))el('dmCoverageImport').hidden=!admin();if(el('dmCoverageStatus'))el('dmCoverageStatus').textContent=message+(snapshots.size?' · '+[...snapshots.values()].map(s=>s.owner+' '+s.month+': '+(s.roster.size-s.pending.size)+' visitados / '+s.pending.size+' pendentes, consulta '+(s.at.includes('T')?new Date(s.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):s.date)).join(' · '):'')+(storageMessage?' · '+storageMessage:'');if(el('dmRotaLiveStatus')){
+ const m=el('routeMonth')?.value||new Date().toISOString().slice(0,7),owner=W.dmCurrentRouteOwner?.(),list=Object.values(workerSnapshots).filter(v=>v.period===m&&(!owner||v.owner===owner)),latest=[...snapshots.values()].filter(s=>s.month===m&&(!owner||s.owner===owner)).map(s=>s.at||s.date).filter(Boolean).sort().at(-1);
+ const fmt=t=>t.includes('T')?new Date(t).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):t;
+ const cloud=list.sort((a,b)=>stamp(b)-stamp(a))[0];
+ if(!authorized())el('dmRotaLiveStatus').textContent='Aguardando conexão à nuvem.';
+ else if(cloud){const delayed=Date.now()-stamp(cloud)>15*60000;el('dmRotaLiveStatus').textContent='Rota Dev · '+(delayed?'sincronização em atraso':'consulta automática na nuvem')+' · '+fmt(cloud.capturedAt)+' · '+(delayed?'última consulta disponível':'sem depender do computador')+(workerError?' · conexão à nuvem indisponível':'');}
+ else el('dmRotaLiveStatus').textContent='Rota Dev · integração em nuvem '+(workerError?'ainda não habilitada ou indisponível':workerReceived?'aguardando a primeira execução':'conectando')+(latest?' · lista anterior de '+fmt(latest):'')+(admin()?' · '+rotaStatus:'');
+ }}
 function rerender(){report();W.renderAll?.()}
 function stored(){try{const r=JSON.parse(localStorage.getItem(storageKey)||'{}');return r&&typeof r==='object'&&!Array.isArray(r)?r:{}}catch{return {}}}
 function restore(){
  if(!authorized()||!currentClients().length)return false;
  const cloudRaw={};for(const c of currentClients())for(const [k,v] of Object.entries(c.dmOfficialSnapshots||{})){if(v?.owner===c.owner&&(!cloudRaw[k]||stamp(v)>=stamp(cloudRaw[k])))cloudRaw[k]=v;}
  const localRaw=admin()?stored():{},merged={...cloudRaw};for(const [k,v] of Object.entries(localRaw)){if(!merged[k]||stamp(v)>stamp(merged[k]))merged[k]=v;}
+ for(const [k,v] of Object.entries(workerSnapshots)){if(!merged[k]||stamp(v)>=stamp(merged[k])){const old=merged[k];merged[k]=!v.purchaseFlags&&old?.purchaseFlags?{...v,purchaseFlags:old.purchaseFlags,purchaseMonth:old.purchaseMonth,purchaseUpdated:old.purchaseUpdated}:v;}}
  const fingerprint=JSON.stringify(merged)+'|'+currentClients().map(c=>c.owner+'|'+c.pv).sort().join(';');
  if(restored===fingerprint)return false;restored=fingerprint;rawSnapshots={};snapshots=new Map();
  for(const v of Object.values(merged)){try{const next=validateSnapshot(v);if(matchesRoster(next)){const k=snapshotKey(next.owner,next.month);rawSnapshots[k]=v;snapshots.set(k,next)}}catch{}}
@@ -71,6 +91,7 @@ function restore(){
  return true;
 }
 function accept(raw){
+ if(raw?.privateDetails){const {privateDetails,...publicSnapshot}=raw;raw=publicSnapshot;}
  if(!admin())throw Error('Use o dispositivo administrador para importar dados oficiais.');
  const next=validateSnapshot(raw);if(!matchesRoster(next))throw Error('Nenhum PV desta lista corresponde à carteira local.');const k=snapshotKey(next.owner,next.month),old=rawSnapshots[k];
  if(old&&stamp(old)>stamp(raw))throw Error('Já existe uma lista mais recente para esta carteira.');
@@ -92,6 +113,8 @@ function sourceSnapshot(c,m){
 }
 function purchase(c,m){if(!authorized()||!validClient(c))return null;const id=PV(c.pv);if(data?.month===m)return data.flags.get(id)||null;for(const s of snapshots.values())if(s.purchaseMonth===m&&s.purchaseFlags.has(id))return s.purchaseFlags.get(id);return null}
 function official(c,m){const s=sourceSnapshot(c,m);return s?s.pending.has(PV(c.pv))?'pending':'done':null}
+function officialStage(c,m){return sourceSnapshot(c,m)?.stage.get(PV(c.pv))||null}
+function officialSituation(c,m){return sourceSnapshot(c,m)?.situations.get(PV(c.pv))||null}
 function officialOrigin(c,m){const s=sourceSnapshot(c,m);return s?(s.owner===c.owner?'Rota Dev':'PV compartilhado · '+s.owner):null}
 
 function badge(label,state,compact){return '<span class="dmCovChip '+(state===true?'yes':state===false?'no':'unknown')+'">'+(compact?(state===true?'✓ ':state===false?'× ':'— ')+label:label+(state===true?' · compra':state===false?' · sem compra':' · sem dados'))+'</span>'}
@@ -101,7 +124,7 @@ function matches(c,m){const f=el('dmCoverageFilter')?.value||'all';if(!authorize
 async function json(url,signal){const r=await fetch(url,{cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer',signal});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 async function refresh(force=false){const sig=currentCodes().slice().sort().join(';');if(sig!==clientSignature){clientSignature=sig;force=true;}if(!authorized()||!sig||request||(!force&&Date.now()-lastAttempt<300000))return;const controller=new AbortController();request=controller;lastAttempt=Date.now();message='Consultando painel comercial…';report();const timer=setTimeout(()=>controller.abort(),18000);try{let next=null;for(const p of paths){try{next=project(await json(base+p+'payload.json',controller.signal),currentCodes());break}catch(e){if(controller.signal.aborted)throw e}}if(!next)throw Error('Painel não disponível');if(!authorized())return;data={...next,updatedAt:new Date().toISOString()};stale=false;message='Compras no painel '+next.month+' · '+next.flags.size+' PVs encontrados · '+new Date().toLocaleString('pt-BR')+'. Não comprova cobertura qualificada.';}catch(e){if(authorized()){stale=!!data;message=data?'Falha na atualização. Última consulta de '+data.month+'.':'Painel indisponível. Nenhum indicador presumido.'}}finally{clearTimeout(timer);if(request===controller)request=null;rerender()}}
 function reset(){if(el('dmCoverageFilter'))el('dmCoverageFilter').value='all'}
-function authChanged(){if(!authorized()){if(request)request.abort();data=null;snapshots.clear();rawSnapshots={};restored=false;storageMessage='';stale=false;lastAttempt=0;message='Entre no DM Field para consultar os indicadores.';reset();rerender();return}if(restore())rerender();if(admin()&&W.dmCloud?.canRestoreSellerDirectory?.()){try{W.dmSaveOfficialSnapshots?.(Object.values(rawSnapshots))}catch{}}report();refresh()}
+function authChanged(){if(!admin())workerDetails={};if(!authorized()){if(request)request.abort();data=null;snapshots.clear();rawSnapshots={};workerSnapshots={};workerMetadata={};workerDetails={};workerError='';workerReceived=false;restored=false;storageMessage='';stale=false;lastAttempt=0;message='Entre no DM Field para consultar os indicadores.';reset();rerender();return}if(restore())rerender();if(admin()&&W.dmCloud?.canRestoreSellerDirectory?.()){try{W.dmSaveOfficialSnapshots?.(Object.entries(rawSnapshots).filter(([k,v])=>!workerSnapshots[k]||stamp(v)>stamp(workerSnapshots[k])).map(([,v])=>v))}catch{}}report();refresh()}
 function dashboardSummary(owner,m,subset){
  const full=currentClients().filter(c=>owner==='all'||c.owner===owner),c=Array.isArray(subset)?subset.filter(x=>validClient(x)&&(owner==='all'||x.owner===owner)):full;
  const x=summarizeClients(c,t=>purchase(t,m),t=>official(t,m),t=>sourceSnapshot(t,m)),ids=[...new Set(c.map(t=>PV(t.pv)).filter(Boolean))];
@@ -111,9 +134,23 @@ function dashboardSummary(owner,m,subset){
  if(!filtered)for(const o of OWNERS){if(owner!=='all'&&owner!==o)continue;const sn=snapshots.get(snapshotKey(o,m));if(sn&&Object.keys(sn.variable).length)vars.push({owner:o,base:sn.roster.size,date:sn.date,...sn.variable});}
  const extras=live?data.coverageKeys.filter(k=>!KEYS.includes(k)).map(name=>{let eligible=0,covered=0,ineligible=0;for(const id of ids){const v=data.allCoverage.get(id)?.[name];if(v===true||v===false){eligible++;if(v)covered++;}else if(v===null)ineligible++;}return{name,eligible,covered,ineligible,unknown:ids.length-eligible-ineligible}}):[];
  const volume=live?data.volumeKeys.map(name=>{let known=0,met=0,pace=0,behind=0,ambiguous=0;for(const id of ids){const v=data.volume.get(id)?.[name];if(v==='ambiguous'){ambiguous++;continue;}if(Array.isArray(v)){known++;if(v[3]===2)met++;else if(v[3]===1)pace++;else behind++;}}return{name,known,met,pace,behind,ambiguous,unknown:ids.length-known-ambiguous};}):[];
- return {...x,month:m,commercialSource:live?(stale?'stale':'live'):x.known?'snapshot':'none',commercialAt:live?data.updatedAt:refDates.at(-1)||null,officialDates:dates,variables:vars,filtered,extras,volume};
+ const stages=c.map(t=>officialStage(t,m));return {...x,returning:stages.filter(v=>v==='returning').length,completed:stages.filter(v=>v==='completed').length,unclassified:stages.filter(v=>v==='unclassified').length,month:m,commercialSource:live?(stale?'stale':'live'):x.known?'snapshot':'none',commercialAt:live?data.updatedAt:refDates.at(-1)||null,officialDates:dates,variables:vars,filtered,extras,volume};
 }
-W.dmCoverage={setRotaStatus(t){rotaStatus=t;report()},badgeHtml,matches,reset,refresh,officialStatus:official,officialOrigin,hasSnapshot,importOfficial:accept,importBundle,exportOfficial:()=>admin()?Object.values(rawSnapshots):[],purchase,summary:dashboardSummary};
+function setWorkerSnapshots(rows,error=''){
+ if(!authorized())return;workerError=error;workerReceived=!error;
+ if(!error){const next={},meta={};
+  for(const row of Array.isArray(rows)?rows:[]){try{const v=JSON.parse(row.payload);if(v.privateDetails||v.owner!==row.owner||v.period!==row.period||!v.capturedAt||!Number.isFinite(Date.parse(v.capturedAt))||typeof row.generation!=='string')continue;validateSnapshot(v);const k=snapshotKey(v.owner,v.period);next[k]=v;meta[k]=row.generation;}catch{}}
+  workerSnapshots=next;workerMetadata=meta;
+ }
+ restore();rerender();
+}
+function setWorkerDetails(rows){if(!admin()){workerDetails={};return;}const next={};
+ for(const row of Array.isArray(rows)?rows:[]){try{const k=snapshotKey(row.owner,row.period),d=JSON.parse(row.payload);if(!d||typeof d!=='object'||Array.isArray(d))continue;const byGen=next[k]??={};Object.assign(byGen[row.generation]??={},d);}catch{}}
+ workerDetails=next;W.renderAll?.();
+}
+function workerDetail(c,m){if(!admin())return null;const s=sourceSnapshot(c,m);if(!s)return null;const k=snapshotKey(s.owner,m),v=workerSnapshots[k];if(!v||s.at!==v.capturedAt)return null;return workerDetails[k]?.[workerMetadata[k]]?.[PV(c.pv)]||null;}
+function workerIsSource(c,m){const s=sourceSnapshot(c,m),v=s&&workerSnapshots[snapshotKey(s.owner,m)];return !!(v&&s.at===v.capturedAt);}
+W.dmCoverage={setWorkerSnapshots,setWorkerDetails,workerDetail,workerIsSource,setRotaStatus(t){rotaStatus=t;report()},badgeHtml,matches,reset,refresh,officialStatus:official,officialStage,officialSituation,officialOrigin,hasSnapshot,importOfficial:accept,importBundle,exportOfficial:()=>admin()?Object.values(rawSnapshots):[],purchase,summary:dashboardSummary};
 
 if(el('dmCoveragePanel')){el('dmCoverageRefresh').onclick=()=>{refresh(true);W.dmRotaOfficial?.sync?.()};el('dmCoverageFilter').onchange=()=>{W.renderRoute?.()};el('dmCoverageFile').onchange=async e=>{const f=e.target.files?.[0];if(!f||!admin())return;try{importBundle(JSON.parse(await f.text()));el('routeStatus').value='pending';W.dmFacets?.setStatus('pending');reset();W.renderRoute?.()}catch(err){storageMessage='Importação recusada: '+String(err.message);report()}finally{e.target.value=''}};el('dmCoverageClear').onclick=()=>{if(!admin()||!confirm('Remover as listas oficiais salvas neste dispositivo? Os registros de visita permanecem.'))return;try{localStorage.removeItem(storageKey)}catch{}rawSnapshots={};snapshots.clear();storageMessage='Listas removidas.';reset();restore();rerender()}}
 W.addEventListener('dm-cloud-status',authChanged);D.addEventListener('visibilitychange',()=>{if(!D.hidden)refresh()});setInterval(()=>{if(!D.hidden)refresh()},300000);if(authorized())authChanged();else report();

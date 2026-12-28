@@ -1,0 +1,60 @@
+DM FIELD | ANDRÉ REPOLI — SINCRONIZAÇÃO EM NUVEM V19
+=====================================================
+Esta versão mantém as duas carteiras, vendedores, filtros, visitas
+locais, GPS, relatórios e painel Karen. Não altera o Rota Dev.
+O GitHub Actions executará a consulta de 5 em 5 minutos, inclusive
+com os aparelhos desligados, depois da configuração abaixo.
+A agenda do GitHub pode atrasar; dados com mais de 15 minutos recebem
+aviso. O GitHub pode desativar agenda pública após 60 dias sem atividade.
+
+IMPORTANTE: não coloque senhas, tokens, arquivos de cliente ou respostas
+oficiais no repositório público. Use somente contas autorizadas pela
+empresa; preferencialmente uma conta oficial exclusiva para consulta.
+Se a senha foi compartilhada no chat, altere-a antes de cadastrá-la.
+
+1. No seu Firebase, abra Authentication > Métodos de login:
+   https://console.firebase.google.com/project/dm-field-novos-negocios/authentication/providers
+   Habilite E-mail/senha, sem desabilitar o login anônimo atual.
+   Em Users (Usuários), adicione uma conta própria para o integrador.
+   Escolha um e-mail e uma senha forte, diferentes da sua conta oficial.
+   https://console.firebase.google.com/project/dm-field-novos-negocios/authentication/users
+   Copie o UID dessa conta.
+2. No Firestore, coleção dmFieldMembers, crie um documento cujo ID seja
+   exatamente esse UID. Dois campos: authorized (boolean) = true;
+   role (string) = sync. NÃO use admin para o integrador.
+3. Em Firestore > Regras, publique o arquivo firestore.rules V19.
+   https://console.firebase.google.com/project/dm-field-novos-negocios/firestore/rules
+   IMPORTANTE: confirme a configuração do projeto exclusivo DM Field.
+   As regras anteriores de clientes, visitas e administradores são
+   mantidas; a nova conta só grava nas duas coleções de integração.
+4. Abra, no SEU repositório GitHub:
+   https://github.com/andrerepolicomercial-star/DM-field-/settings/secrets/actions
+   Em New repository secret, cadastre separadamente:
+      ROTA_EMAIL        = login oficial autorizado
+      ROTA_PASSWORD     = senha oficial autorizada
+      DM_SYNC_EMAIL     = e-mail da conta exclusiva criada no Firebase
+      DM_SYNC_PASSWORD  = senha dessa conta exclusiva
+   Se a conta oficial não vê as duas carteiras, configure opcionalmente
+   ROTA_EMAIL_2 e ROTA_PASSWORD_2 de outra conta autorizada da equipe.
+   Não compartilhe esses valores com ninguém nem os insira no código.
+5. Confirme que a pasta .github foi publicada (GitHub > Code).
+   Ela deve conter workflows/sincronizar-rota.yml e scripts/sync-rota.cjs.
+   Abra https://github.com/andrerepolicomercial-star/DM-field-/actions
+   Escolha "DM Field - sincronizacao oficial", Run workflow, branch main.
+   Aguarde a execução verde. O log informa apenas a confirmação de cada
+   carteira, sem imprimir credenciais, PVs ou respostas.
+6. Abra o DM Field normal em outro celular:
+   https://andrerepolicomercial-star.github.io/DM-field-/
+   Recarregue. O carimbo "consulta automática na nuvem" deve aparecer
+   com uma hora atual. Confirme o total por PV nas duas carteiras.
+   Não é preciso conectar o Rota Dev em cada dispositivo.
+
+Se a automação falhar, mantém a última consulta oficial, sem inventar
+visitados, observações ou cobertura. Confira a execução em Actions.
+A consulta pública continua com acesso de leitura. As observações
+completas e respostas oficiais são visíveis somente ao administrador.
+O painel Karen continua consultado diretamente a cada cinco minutos
+com a aba aberta, a partir da fonte oficial de compras; não grava nela.
+
+Desativar: GitHub Actions > DM Field - sincronizacao oficial > Disable
+workflow; revogue a conta sync e remova os segredos se for encerrar.

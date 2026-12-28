@@ -3,7 +3,6 @@
 const DAYS=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 const CATS=[
 {id:'orderDays',label:'Dia de pedido',all:'Todos os dias',values:c=>c.orderDays.length?c.orderDays:['Não informado'],order:DAYS},
-{id:'visitDays',label:'Dia de atendimento',all:'Todos os dias',values:c=>c.visitDays.length?c.visitDays:['Não informado'],order:DAYS},
 {id:'status',label:'Status de visita',all:'Todas as visitas e coberturas',values:c=>[c.status,'candies:'+c.candies,'spirits:'+c.spirits,'artd:'+c.artd],order:['Pendentes','Visitados','Sem confirmação']},
 {id:'localStatus',label:'Atendimento no DM',all:'Todos os status',values:c=>[c.localStatus],order:['Atendido no DM','Retornar / não atendido','Sem visita local']},
 {id:'seller',label:'Vendedor',all:'Todos os vendedores',values:c=>[c.seller]},
@@ -24,15 +23,17 @@ const categoryById=id=>CATS.find(c=>c.id===id);
 const fold=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COVERAGE_GROUPS=[{id:'candies',label:'Candies'},{id:'spirits',label:'Spirits'},{id:'artd',label:'ARTD'}];
-const STATUS_GROUPS=[{id:'visit',label:'Visitação oficial',choices:['Pendentes','Visitados','Sem confirmação']},...COVERAGE_GROUPS.map(g=>({...g,choices:['Com compra','Sem compra','Sem dados']}))];
+const visitLabels={'Pendentes':'Sem visita (a fazer)','Visitados':'Com visita (total)','Para voltar':'Sem atendimento · para voltar','Feitas':'Pesquisa concluída','Sem visita ou retorno':'Sem visita ou para voltar','Visita sem detalhe':'Com visita · situação desconhecida','Sem confirmação':'Sem confirmação'};
+function visitMatch(c,v){const stage=c.officialStage;switch(v){case 'Para voltar':return stage==='returning';case 'Feitas':return stage==='completed';case 'Sem visita ou retorno':return c.status==='Pendentes'||stage==='returning';case 'Visita sem detalhe':return stage==='unclassified'||(!stage&&c.status==='Visitados');default:return c.status===v;}}
+const STATUS_GROUPS=[{id:'visit',label:'Visitação e atendimento oficial',choices:Object.keys(visitLabels)},...COVERAGE_GROUPS.map(g=>({...g,choices:['Com compra','Sem compra','Sem dados']}))];
 const STATUS_GROUP_BY_ID=id=>STATUS_GROUPS.find(g=>g.id===id);
 const groupOf=v=>String(v).includes(':')?String(v).split(':')[0]:'visit';
 const groupKey=(id,v)=>id==='visit'?v:id+':'+v;
 const coverageLabel=v=>v==='Com compra'?'Com cobertura':v==='Sem compra'?'Sem cobertura':'Sem dados';
-function statusKeyLabel(key){const g=groupOf(key);return g==='visit'?key:(STATUS_GROUP_BY_ID(g)?.label||g)+' · '+coverageLabel(String(key).split(':').slice(1).join(':'))}
+function statusKeyLabel(key){const g=groupOf(key);return g==='visit'?(visitLabels[key]||key):(STATUS_GROUP_BY_ID(g)?.label||g)+' · '+coverageLabel(String(key).split(':').slice(1).join(':'))}
 function statusMatches(c,slot,ignore=''){
  const visit=[...slot.selected].filter(k=>groupOf(k)==='visit');
- if(ignore!=='visit'&&visit.length&&!visit.includes(c.status))return false;
+ if(ignore!=='visit'&&visit.length&&!visit.some(v=>visitMatch(c,v)))return false;
  const matches=[];
  for(const g of COVERAGE_GROUPS){if(ignore===g.id)continue;const picks=[...slot.selected].filter(k=>groupOf(k)===g.id);if(picks.length)matches.push(picks.includes(groupKey(g.id,c[g.id])))}
  return !matches.length||(slot.coverageMode==='any'?matches.some(Boolean):matches.every(Boolean));
@@ -44,7 +45,7 @@ function filterRows(base,slots,query='',exclude=-1){
 function facetOptions(base,slots,index,query=''){
  const slot=slots[index],cat=categoryById(slot.category),other=filterRows(base,slots,query,index);
  if(slot.category==='status'){
-  return STATUS_GROUPS.flatMap(g=>{const specific=slot.coverageMode==='any'&&g.id!=='visit'?{...slot,selected:new Set([...slot.selected].filter(k=>groupOf(k)==='visit'))}:slot;const eligible=other.filter(c=>statusMatches(c,specific,g.id));return g.choices.map(v=>({value:groupKey(g.id,v),label:g.id==='visit'?v:coverageLabel(v),group:g.id,count:eligible.filter(c=>(g.id==='visit'?c.status:c[g.id])===v).length}))});
+  return STATUS_GROUPS.flatMap(g=>{const specific=slot.coverageMode==='any'&&g.id!=='visit'?{...slot,selected:new Set([...slot.selected].filter(k=>groupOf(k)==='visit'))}:slot;const eligible=other.filter(c=>statusMatches(c,specific,g.id));return g.choices.map(v=>({value:groupKey(g.id,v),label:g.id==='visit'?visitLabels[v]:coverageLabel(v),group:g.id,count:eligible.filter(c=>g.id==='visit'?visitMatch(c,v):c[g.id]===v).length}))});
  }
  const values=new Set(base.flatMap(c=>cat.values(c))),counts=new Map();
  for(const c of other)for(const v of new Set(cat.values(c)))counts.set(v,(counts.get(v)||0)+1);
@@ -71,7 +72,7 @@ function renderOptions(){
  if(active<0||!ctx)return;
  const el=E('Options'),oldScroll=el.scrollTop,focused=root.document.activeElement?.dataset?.value,slot=slots[active],cat=categoryById(slot.category),q=fold(E('OptionSearch').value),isStatus=slot.category==='status';
  E('CoverageModeRow').hidden=!isStatus;E('CoverageMode').value=slot.coverageMode||'all';
- E('Hint').textContent=isStatus?'Combine visitas e cobertura do painel Karen (compra registrada).':'Marque uma ou mais opções.';
+ E('Hint').textContent=isStatus?'Sem visita e para voltar são situações diferentes. Combine com a cobertura do painel Karen.':slot.category==='seller'&&ctx.base.length&&ctx.base.every(c=>c.seller==='Sem vendedor cadastrado')?'Vínculos de vendedores ainda não recebidos da nuvem. O administrador pode recuperá-los em Nuvem e backup.':'Marque uma ou mais opções.';
  const options=facetOptions(ctx.base,slots,active,search()).filter(x=>fold([x.label||x.value,x.group?STATUS_GROUP_BY_ID(x.group)?.label:''].join(' ')).includes(q));
  const count=filterRows(ctx.base,slots,search(),active).length;
  const option=o=>'<label class="dmFacetOption '+(!o.count&&!slot.selected.has(o.value)?'zero':'')+'"><input type="checkbox" data-value="'+esc(o.value)+'" '+(slot.selected.has(o.value)?'checked':'')+'><span>'+esc(o.label||o.value)+'</span><small>'+o.count+'</small></label>';
@@ -100,11 +101,11 @@ function initialize(){if(initialized||!E('Buttons'))return;initialized=true;
 function clear(){slots.forEach(s=>s.selected.clear());}
 function setOwner(next){if(owner!==next){owner=next;clear();closeFilter(false);}}
 function setStatus(v,whole=false){if(whole)clear();if(v==='all'){const s=slots.find(s=>s.category==='status');if(s)for(const k of [...s.selected])if(groupOf(k)==='visit')s.selected.delete(k);return;}
- const map={done:'Visitados',pending:'Pendentes',unknown:'Sem confirmação'};if(!map[v])return;
+ const map={done:'Visitados',pending:'Pendentes',unknown:'Sem confirmação',returning:'Para voltar',completed:'Feitas',needsAction:'Sem visita ou retorno',unclassified:'Visita sem detalhe'};if(!map[v])return;
  let i=slots.findIndex(s=>s.category==='status');if(i<0){i=1;slots[i]={category:'status',selected:new Set(),coverageMode:'all'};}
  for(const k of [...slots[i].selected])if(groupOf(k)==='visit')slots[i].selected.delete(k);slots[i].selected.add(map[v]);
 }
-function statusChoice(){const s=slots.find(s=>s.category==='status');const v=[...(s?.selected||[])].filter(k=>groupOf(k)==='visit');return v.length===0?'all':v.length===1?({'Visitados':'done','Pendentes':'pending','Sem confirmação':'unknown'}[v[0]]||''):'';
+function statusChoice(){const s=slots.find(s=>s.category==='status');const v=[...(s?.selected||[])].filter(k=>groupOf(k)==='visit');return v.length===0?'all':v.length===1?({'Visitados':'done','Pendentes':'pending','Sem confirmação':'unknown','Para voltar':'returning','Feitas':'completed','Sem visita ou retorno':'needsAction','Visita sem detalhe':'unclassified'}[v[0]]||''):'';
 }
 function apply(base,query){return filterRows(base,slots,query);}
 function render(context){ctx=context;initialize();if(!initialized)return;renderButtons();if(active>=0)renderOptions();}

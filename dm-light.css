@@ -136,3 +136,10 @@ button:hover{background:#f1f5fc!important}button.primary{background:#2458b8!impo
 @media(max-width:390px){#field .dmFacetButton{padding:7px 5px!important}.dmFacetButton strong{font-size:10.5px}.dmFacetButton small{font-size:10px}#visit .dmCompactDatum{gap:6px}}
 #dmExpandFilters[hidden]{display:none!important}
 .dmSearchRow{grid-template-columns:minmax(0,1fr)!important}
+
+/* V18: resumo compacto da visitação oficial. */
+.dmStageSummary{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:6px 0 10px}
+.dmStageSummary:empty{display:none}
+.dmStageSummary button{background:#f1f5fa;border:1px solid #dce4f0;color:#2e4d79;padding:5px 9px;min-height:28px;font-size:12px;flex:0 1 auto}
+.dmStageSummary small{font-size:11px;color:#65748b;flex-basis:100%}
+#dmOfficialDetailsRows dd{overflow-wrap:anywhere;white-space:pre-wrap}
