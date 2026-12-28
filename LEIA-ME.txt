@@ -1,1 +1,49 @@
-Atualize index.html, firebase-sync.js e sw.js juntos. Mantenha as regras do Firebase e os dados atuais. Importe o JSON privado pelo botão Restaurar vendedores no aparelho administrador. Confira o contador de vínculos e a confirmação da nuvem. Não publique o JSON no GitHub. Prévia de navegador com dados anonimizados e serviço Firebase simulado.
+DM FIELD NOVOS NEGÓCIOS — André Repoli | atualização V9.0
+=========================================================
+DESTINO ÚNICO: https://github.com/andrerepolicomercial-star/DM-field-
+Não altere o GitHub da Karen nem o repositório Rota Dev / Novos Negócios.
+
+1. Antes da publicação, no DM Field atual, faça um Backup JSON como administrador.
+   Mantenha o backup privado. Não envie o JSON com clientes ou visitas ao GitHub.
+2. Extraia o ZIP. No GitHub do André Repoli, branch main, clique Add file > Upload files.
+   Envie SOMENTE estes sete arquivos juntos, na raiz:
+     index.html, dm-light.css, visit-ledger.js, coverage.js, rota-official.js,
+     firebase-sync.js, sw.js
+   Não exclua outros arquivos do repositório. Não altere firebase-config.js.
+3. Commit changes. Aguarde a publicação e feche/reabra o app em todos os aparelhos.
+   IMPORTANTE: todos os operadores devem usar a versão nova ANTES de editar
+   visitas, pois a versão antiga não conhece os registros de correção.
+4. Acesse Minha rota. O Dashboard continua visível. Em Mais funções você
+   encontra Histórico, Relatórios, Nuvem e backup. Analytics manual e Portfólio
+   foram retirados da navegação; os dados antigos não foram apagados.
+5. Em uma visita existente, use Editar visita e marque Não atendi se desejar
+   deixar o cliente pendente no DM Field. O sistema pede confirmação e
+   preserva as alterações/exclusões em Histórico > Alterações e exclusões.
+   A correção vale para o mês do registro, não apaga os outros meses nem
+   altera a visita oficial do Rota Dev. Operadores autorizados podem editar.
+6. Minha rota > Integrações e localização > Rota Dev:
+   com acesso de administrador, conecte sua conta oficial AUTORIZADA.
+   A senha é enviada diretamente ao Supabase oficial e não é gravada no
+   GitHub, nos backups ou no navegador. A sessão fica somente em memória.
+   Conecte a conta com acesso à carteira RGYN A para obter os dados de Spirits,
+   se sua própria conta não possuir autorização para ela.
+   A integração consulta a lista e a variável oficial; só aplica a lista se
+   os 200 PVs e o total de visitados coincidirem. Atualiza a cada cinco minutos
+   com o DM Field aberto, e ao voltar à aba. Não grava nada no sistema oficial.
+   As listas recuperadas ficam armazenadas no navegador do administrador
+   e podem ser incluídas no Backup JSON privado. Não são publicadas no GitHub.
+   Ao encerrar a sessão do navegador, reconecte as contas para sincronizar ao vivo.
+7. O painel da Karen é atualizado a cada 15 minutos enquanto o app está ativo,
+   consultando os PVs das duas carteiras. PV sem dados permanece sem informação.
+   Compra identificada não é automaticamente cobertura qualificada.
+8. O Dashboard distingue dados de visitas do DM, visitas oficiais e compras.
+   Não modifique permissões da nuvem existentes. As correções são novos
+   registros de visita compatíveis com a fila de criação atual. O Firebase
+   precisa confirmar o envio na instalação real.
+
+VALIDAÇÃO: sintaxe JavaScript, estrutura HTML/menus e testes automatizados de
+projeção de correções, preservação de outros clientes/meses, seleção das duas
+carteiras, conferência dos 200 PVs e divergência de totais. A integração oficial
+não foi testada com as contas reais, e o envio Firebase em produção precisa
+ser confirmado. Nenhuma alteração foi publicada automaticamente: a integração
+GitHub disponível recusou gravação (403).
