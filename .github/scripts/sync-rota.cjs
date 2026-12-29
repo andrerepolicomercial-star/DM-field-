@@ -21,7 +21,17 @@ function error(label,status){return Error(label+(status?' (HTTP '+status+')':'')
 async function http(url,options,label,allow404=false){
  let r;try{r=await fetch(url,{...options,signal:AbortSignal.timeout(20000),redirect:'error'});}catch{throw error(label+' indisponível')}
  if(allow404&&r.status===404)return null;
- if(!r.ok)throw error(label,r.status);
+ if(!r.ok){
+  let code='';
+  if(label==='Autenticação Firebase'){
+    try{
+      const data=await r.json();
+      const msg=String(data?.error?.message||'');
+      if(/^[A-Z_]{3,80}$/.test(msg))code=' ['+msg+']';
+    }catch{}
+  }
+  throw error(label+code,r.status);
+}
  try{return await r.json()}catch{throw error(label+' retornou formato inválido')}
 }
 async function officialLogin(email,password){
