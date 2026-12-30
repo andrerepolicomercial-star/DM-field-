@@ -146,7 +146,7 @@ async function main(env=process.env,now=new Date()){
   }catch(e){console.warn('Consulta de uma categoria falhou; preservando dados anteriores.');}}
   }catch(e){console.warn('Uma conta oficial não foi consultada; preservando dados anteriores.');}
  }
- let ok=0,commercialOk=0;
+ const rotaOk=new Set(),commercialOk=new Set();
  for(const owner of OWNERS){const result=candidates.get(owner);
   try{const old=await fb.get('dmFieldOfficial/'+key(owner,month));
    const prior=decodePrevious(old,owner,month);
@@ -157,20 +157,26 @@ async function main(env=process.env,now=new Date()){
      const next=withPurchases(prior,karen,prior);
      if(next.purchaseFlags&&next.purchaseUpdated===karen.at){
       if(json(next)!==json(prior))await fb.commit([purchasesOnlyWrite(old,next)]);
-      commercialOk++;
+      commercialOk.add(owner);
      }
     }
     console.warn(owner===OWNERS[0]?'RGYN B não confirmada no Rota Dev.':'RGYN A não confirmada no Rota Dev.');continue;
    }
    if(prior?.capturedAt&&Date.parse(prior.capturedAt)>Date.parse(captured))throw error('Consulta anterior mais recente preservada');
    result.snap=withPurchases(result.snap,karen,prior);
-   await fb.commit(prepareWrites(result,old));ok++;
-   if(karen&&result.snap.purchaseFlags&&result.snap.purchaseUpdated===karen.at)commercialOk++;
+   await fb.commit(prepareWrites(result,old));rotaOk.add(owner);
+   if(karen&&result.snap.purchaseFlags&&result.snap.purchaseUpdated===karen.at)commercialOk.add(owner);
    console.log((owner===OWNERS[0]?'RGYN B':'RGYN A')+': consulta confirmada no Firebase.');
   }catch(e){console.warn((owner===OWNERS[0]?'RGYN B':'RGYN A')+': não foi possível confirmar a gravação. '+e.message);}
  }
- console.log('Big Bets: '+commercialOk+'/2 carteiras confirmadas com a versão da fonte.');
- if(ok!==OWNERS.length||commercialOk!==OWNERS.length)throw error('Sincronização parcial: Rota Dev '+ok+'/2; Big Bets '+commercialOk+'/2. Últimas consultas válidas preservadas.');
+ console.log('Big Bets: '+commercialOk.size+'/2 carteiras confirmadas com a versão da fonte.');
+ const expectedOwners=env.ROTA_EMAIL_2?OWNERS:[OWNERS[0]];
+ if(expectedOwners.some(owner=>!rotaOk.has(owner)||!commercialOk.has(owner)))throw error('Sincronização parcial: Rota Dev '+rotaOk.size+'/2; Big Bets '+commercialOk.size+'/2. Últimas consultas válidas preservadas.');
+ if(rotaOk.size!==OWNERS.length||commercialOk.size!==OWNERS.length){
+  console.warn('RGYN B sincronizada; RGYN A pendente de acesso/consulta autorizada. Dados anteriores preservados quando disponíveis.');
+ }else{
+  console.log('Sincronização completa das duas carteiras.');
+ }
 }
 module.exports={main,prepareWrites,projectPolls,shardDetails,key,withPurchases,purchasesOnlyWrite,decodePrevious};
 if(require.main===module)main().catch(e=>{console.error('DM Field: '+e.message);process.exitCode=1;});
