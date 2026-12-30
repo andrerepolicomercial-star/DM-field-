@@ -131,10 +131,20 @@ async function main(env=process.env,now=new Date()){
  const month=DAY.format(now).slice(0,7),captured=now.toISOString();
  let karen=null;try{karen=await fetchKaren();console.log('Big Bets: versão da fonte identificada em '+karen.at+'.');}catch(e){console.warn('Big Bets indisponível; preservando os indicadores anteriores.');}
  const candidates=new Map(),conflicts=new Set();
- for(const [email,password] of accounts){
-  try{const a=await officialLogin(email,password);
+ for(const [i,[email,password]] of accounts.entries()){
+  const account='Conta Rota '+(i+1);
+  try{const a=await officialLogin(email,password);console.log(account+': autenticação e perfil confirmados; '+a.categories.length+' categoria(s).');
   for(const cat of a.categories){try{
    const p=await a.rpc('minhas_pesquisas',{p_versoes:{},p_categoria:cat});
+   const polls=Array.isArray(p?.pesquisas)?p.pesquisas:[];
+   console.log(account+': '+polls.length+' pesquisa(s) retornada(s).');
+   for(const poll of polls.slice(0,30)){
+    const n=String(poll?.nome??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const aLabel=/rgyn\s*a/.test(n),bLabel=/rgyn\s*b/.test(n);
+    const months=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+    const monthOk=n.includes(months[Number(month.slice(5))-1])&&n.includes(month.slice(0,4));
+    console.log(account+': pesquisa '+(aLabel?'RGYN A':bLabel?'RGYN B':'sem identificador RGYN')+'; mês '+(monthOk?'compatível':'diferente')+'; título '+(/spirit/.test(n)?'Spirits':/candies/.test(n)?'Candies':'outro')+'; lista '+(Array.isArray(poll?.clientes)?poll.clientes.length:'ausente')+'; respostas '+(Array.isArray(poll?.respostas)?poll.respostas.length:'ausentes')+'.');
+   }
    let variable=null;try{variable=await a.rpc('minha_variavel',{p_mes:month,p_categoria:cat})}catch{}
    for(const owner of OWNERS){try{
     const x=projectPolls(p?.pesquisas,variable,owner,month,captured);
@@ -142,9 +152,14 @@ async function main(env=process.env,now=new Date()){
     // Never replace inconsistent results from two accounts with arbitrary data.
     if(prior){const signature=s=>json({roster:[...s.roster].sort(),pending:[...s.pending].sort(),returning:[...s.stages.returning].sort(),completed:[...s.stages.completed].sort(),unclassified:[...s.stages.unclassified].sort(),situations:s.situations});if(signature(prior.snap)!==signature(x.snap))conflicts.add(owner);}
     else candidates.set(owner,x);
-   }catch{}}
+    console.log(account+': '+(owner===OWNERS[0]?'RGYN B':'RGYN A')+' aceita pela validação ('+x.snap.roster.length+' PVs).');
+   }catch(e){
+    const m=String(e?.message||'');
+    const reason=m.includes('Carteira incompleta')?'base abaixo da esperada (200 PVs)':m.includes('não está disponível com lista e total')?'nenhuma pesquisa compatível':m.includes('carteira local não está disponível')?'lista indisponível':m.includes('divergentes')?'dados divergentes':m.includes('Detalhamento')||m.includes('Status oficial')?'detalhamento inválido':'validação não concluída';
+    console.log(account+': '+(owner===OWNERS[0]?'RGYN B':'RGYN A')+' — '+reason+'.');
+   }}
   }catch(e){console.warn('Consulta de uma categoria falhou; preservando dados anteriores.');}}
-  }catch(e){console.warn('Uma conta oficial não foi consultada; preservando dados anteriores.');}
+  }catch(e){const m=String(e?.message||'');const safe=/^(Autenticação Rota Dev|Consulta quem_sou|Rota Dev sem sessão|Conta oficial sem perfil autorizado|Conta oficial sem Novos Negócios)(?: indisponível| retornou formato inválido| \(HTTP \d{3}\))?$/.test(m);console.warn(account+': '+(safe?m:'consulta não concluída')+'; dados anteriores preservados.');}
  }
  const rotaOk=new Set(),commercialOk=new Set();
  for(const owner of OWNERS){const result=candidates.get(owner);
@@ -160,7 +175,7 @@ async function main(env=process.env,now=new Date()){
       commercialOk.add(owner);
      }
     }
-    console.warn(owner===OWNERS[0]?'RGYN B não confirmada no Rota Dev.':'RGYN A não confirmada no Rota Dev.');continue;
+    console.warn((owner===OWNERS[0]?'RGYN B':'RGYN A')+' não confirmada no Rota Dev.'+(conflicts.has(owner)?' Resultados divergentes entre contas.':''));continue;
    }
    if(prior?.capturedAt&&Date.parse(prior.capturedAt)>Date.parse(captured))throw error('Consulta anterior mais recente preservada');
    result.snap=withPurchases(result.snap,karen,prior);
@@ -180,3 +195,4 @@ async function main(env=process.env,now=new Date()){
 }
 module.exports={main,prepareWrites,projectPolls,shardDetails,key,withPurchases,purchasesOnlyWrite,decodePrevious};
 if(require.main===module)main().catch(e=>{console.error('DM Field: '+e.message);process.exitCode=1;});
+
