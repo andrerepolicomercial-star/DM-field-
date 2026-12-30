@@ -57,12 +57,12 @@ async function firebaseLogin(email,password){
   commit:(writes)=>http(API+':commit',{method:'POST',headers,body:JSON.stringify({writes})},'Gravação de integração Firebase')
  };
 }
-function projectPolls(polls,variable,owner,month,captured){
+function projectPolls(polls,variable,owner,month,captured,allowPartial=false){
  // Roster vem APENAS da pesquisa desta carteira. O aplicativo cruza os PVs com seus cadastros.
  const codes=[...new Set((Array.isArray(polls)?polls:[]).flatMap(p=>Array.isArray(p?.clientes)?p.clientes.map(c=>String(c?.cod??'')):[]))];
  const {privateDetails,...snap}=buildSnapshot(polls,variable,owner,month,codes,DAY.format(new Date(captured)));
  snap.capturedAt=captured;validateSnapshot(snap);
- if(snap.roster.length!==200)throw error('Carteira incompleta; a base esperada atualmente é de 200 PVs');
+ if(snap.roster.length!==200&&!allowPartial)throw error('Carteira incompleta; a base esperada atualmente é de 200 PVs');
  return {snap,privateDetails};
 }
 // Consulta a versão exata do arquivo publicada pela Karen, não confunde horário
@@ -130,7 +130,7 @@ async function main(env=process.env,now=new Date()){
  const accounts=[[env.ROTA_EMAIL,env.ROTA_PASSWORD],...(env.ROTA_EMAIL_2?[[env.ROTA_EMAIL_2,env.ROTA_PASSWORD_2]]:[])];
  const month=DAY.format(now).slice(0,7),captured=now.toISOString();
  let karen=null;try{karen=await fetchKaren();console.log('Big Bets: versão da fonte identificada em '+karen.at+'.');}catch(e){console.warn('Big Bets indisponível; preservando os indicadores anteriores.');}
- const candidates=new Map(),conflicts=new Set();
+ const candidates=new Map(),conflicts=new Set(),confirmingAccounts=new Map();
  for(const [i,[email,password]] of accounts.entries()){
   const account='Conta Rota '+(i+1);
   try{const a=await officialLogin(email,password);console.log(account+': autenticação e perfil confirmados; '+a.categories.length+' categoria(s).');
@@ -147,11 +147,12 @@ async function main(env=process.env,now=new Date()){
    }
    let variable=null;try{variable=await a.rpc('minha_variavel',{p_mes:month,p_categoria:cat})}catch{}
    for(const owner of OWNERS){try{
-    const x=projectPolls(p?.pesquisas,variable,owner,month,captured);
+    const x=projectPolls(p?.pesquisas,variable,owner,month,captured,owner===OWNERS[1]&&accounts.length===2);
     const prior=candidates.get(owner);
     // Never replace inconsistent results from two accounts with arbitrary data.
     if(prior){const signature=s=>json({roster:[...s.roster].sort(),pending:[...s.pending].sort(),returning:[...s.stages.returning].sort(),completed:[...s.stages.completed].sort(),unclassified:[...s.stages.unclassified].sort(),situations:s.situations});if(signature(prior.snap)!==signature(x.snap))conflicts.add(owner);}
     else candidates.set(owner,x);
+    const confirmed=confirmingAccounts.get(owner)||new Set();confirmed.add(String(email).trim().toLowerCase());confirmingAccounts.set(owner,confirmed);
     console.log(account+': '+(owner===OWNERS[0]?'RGYN B':'RGYN A')+' aceita pela validação ('+x.snap.roster.length+' PVs).');
    }catch(e){
     const m=String(e?.message||'');
@@ -167,7 +168,8 @@ async function main(env=process.env,now=new Date()){
    const prior=decodePrevious(old,owner,month);
    // Em falha de Rota, ainda atualizar Big Bets se houver base anterior.
    // Preserva inclusive a data e os detalhes oficiais de visita.
-   if(!result||conflicts.has(owner)){
+   const partialUnconfirmed=!!result&&result.snap.roster.length<200&&(confirmingAccounts.get(owner)?.size||0)<2;
+   if(!result||conflicts.has(owner)||partialUnconfirmed){
     if(prior&&karen){
      const next=withPurchases(prior,karen,prior);
      if(next.purchaseFlags&&next.purchaseUpdated===karen.at){
@@ -175,13 +177,13 @@ async function main(env=process.env,now=new Date()){
       commercialOk.add(owner);
      }
     }
-    console.warn((owner===OWNERS[0]?'RGYN B':'RGYN A')+' não confirmada no Rota Dev.'+(conflicts.has(owner)?' Resultados divergentes entre contas.':''));continue;
+    console.warn((owner===OWNERS[0]?'RGYN B':'RGYN A')+' não confirmada no Rota Dev.'+(conflicts.has(owner)?' Resultados divergentes entre contas.':partialUnconfirmed?' Base parcial sem concordância de duas contas distintas.':''));continue;
    }
    if(prior?.capturedAt&&Date.parse(prior.capturedAt)>Date.parse(captured))throw error('Consulta anterior mais recente preservada');
    result.snap=withPurchases(result.snap,karen,prior);
    await fb.commit(prepareWrites(result,old));rotaOk.add(owner);
    if(karen&&result.snap.purchaseFlags&&result.snap.purchaseUpdated===karen.at)commercialOk.add(owner);
-   console.log((owner===OWNERS[0]?'RGYN B':'RGYN A')+': consulta confirmada no Firebase.');
+   console.log((owner===OWNERS[0]?'RGYN B':'RGYN A')+': consulta confirmada no Firebase. '+result.snap.roster.length+'/200 PVs oficiais.'+(result.snap.roster.length<200?' Base parcial confirmada pelas duas contas; '+(200-result.snap.roster.length)+' PVs sem confirmação nesta fonte.':''));
   }catch(e){console.warn((owner===OWNERS[0]?'RGYN B':'RGYN A')+': não foi possível confirmar a gravação. '+e.message);}
  }
  console.log('Big Bets: '+commercialOk.size+'/2 carteiras confirmadas com a versão da fonte.');
@@ -195,4 +197,5 @@ async function main(env=process.env,now=new Date()){
 }
 module.exports={main,prepareWrites,projectPolls,shardDetails,key,withPurchases,purchasesOnlyWrite,decodePrevious};
 if(require.main===module)main().catch(e=>{console.error('DM Field: '+e.message);process.exitCode=1;});
+
 
